@@ -22,3 +22,6 @@ test/failures/
 
 # CI is not the package.
 .github/
+example/web/
+example/build/
+example/.dart_tool/

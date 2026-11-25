@@ -5,6 +5,7 @@ description: >-
 version: 1.4.1
 homepage: https://github.com/CtrlAltDevelop
 repository: https://github.com/CtrlAltDevelop/capsule_nav_bar
+documentation: https://ctrlaltdevelop.github.io/capsule_nav_bar/
 issue_tracker: https://github.com/CtrlAltDevelop/capsule_nav_bar/issues
 
 topics:
