@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+- **Added:** `NavBarDestination.enabled` — `false` dims the destination, ignores
+  taps and the keyboard, never calls `onDestinationSelected` for it, and has
+  screen readers announce it as disabled. Defaults to `true`.
+- **Performance:** in the equal-width layout the icons no longer go through an
+  animation widget (their size never changes there), and each tile's ink
+  overlay resolves from a colour computed once per build.
+- **Live demo:** the example is published to GitHub Pages on every merge to
+  `main` — https://ctrlaltdevelop.github.io/capsule_nav_bar/
+
 ## 1.4.1
 
 - **Added:** `activeItemWidth` — set it (say, `90`) and the selected destination
