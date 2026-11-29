@@ -699,6 +699,9 @@ class _Indicator extends StatelessWidget {
   }
 }
 
+/// The opacity of a disabled destination, as in Material's own disabled state.
+const double _kDisabledAlpha = 0.38;
+
 /// The overlay opacity for a tile in the given interaction states, following
 /// Material's own pressed-over-hover-over-focused order.
 double _overlayAlpha(Set<WidgetState> states) {
@@ -757,7 +760,11 @@ class _DestinationTileState extends State<_DestinationTile> {
     final destination = widget.destination;
     final theme = widget.theme;
     final selected = widget.selected;
-    final color = theme.colorFor(selected: selected);
+    final enabled = destination.enabled;
+    final base0 = theme.colorFor(selected: selected);
+    final color = enabled
+        ? base0
+        : base0.withValues(alpha: base0.a * _kDisabledAlpha);
 
     // The pair is centred in the pill and the label is flexible, so a tall
     // font or a large text scale eats into the label's own box instead of
@@ -772,16 +779,24 @@ class _DestinationTileState extends State<_DestinationTile> {
         (widget.activeLabelOnly
             ? (selected ? theme.activeIconScale : theme.inactiveIconScale)
             : (widget.expanded && selected ? theme.expandedIconScale : 1));
-    Widget icon = TweenAnimationBuilder<double>(
-      tween: Tween(end: iconSize),
-      duration: duration,
-      curve: widget.curve,
-      builder: (context, size, _) => Icon(
-        destination.iconFor(selected: selected),
-        size: size,
-        color: color,
-      ),
-    );
+    // The size only ever changes in the uneven layouts, so the equal one skips
+    // the animation widget altogether.
+    var icon = widget.expanded
+        ? TweenAnimationBuilder<double>(
+            tween: Tween(end: iconSize),
+            duration: duration,
+            curve: widget.curve,
+            builder: (context, size, _) => Icon(
+              destination.iconFor(selected: selected),
+              size: size,
+              color: color,
+            ),
+          )
+        : Icon(
+            destination.iconFor(selected: selected),
+            size: iconSize,
+            color: color,
+          );
     if (destination.showBadge) {
       final badgeLabel = destination.badgeLabel;
       icon = Badge(
@@ -886,7 +901,8 @@ class _DestinationTileState extends State<_DestinationTile> {
       hint: position,
       value: destination.showBadge ? destination.badgeLabel : null,
       excludeSemantics: true,
-      onTap: _activate,
+      enabled: enabled ? null : false,
+      onTap: enabled ? _activate : null,
       // A transparent Material of its own, so the ink from the tap lands over
       // the indicator instead of on some far-away ancestor underneath it.
       child: Material(
@@ -895,13 +911,11 @@ class _DestinationTileState extends State<_DestinationTile> {
           // InkWell brings the keyboard with it: the tile takes focus in the
           // traversal order and answers Enter and Space, which a bare
           // GestureDetector never did.
-          onTap: _activate,
+          onTap: enabled ? _activate : null,
           onFocusChange: (focused) => setState(() => _focused = focused),
           customBorder: theme.resolvedIndicatorShape,
           overlayColor: WidgetStateProperty.resolveWith(
-            (states) => theme
-                .colorFor(selected: selected)
-                .withValues(alpha: _overlayAlpha(states)),
+            (states) => base0.withValues(alpha: _overlayAlpha(states)),
           ),
           child: content,
         ),

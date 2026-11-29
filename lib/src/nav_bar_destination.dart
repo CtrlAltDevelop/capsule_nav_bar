@@ -29,6 +29,7 @@ class NavBarDestination {
     this.tooltip,
     this.showBadge = false,
     this.badgeLabel,
+    this.enabled = true,
   }) : fillIcon = fillIcon ?? lineIcon;
 
   /// The text shown under the icon.
@@ -53,6 +54,11 @@ class NavBarDestination {
   /// Only shown while [showBadge] is set, and read out after the label.
   final String? badgeLabel;
 
+  /// Whether the destination can be tapped. A disabled one is dimmed, ignores
+  /// taps and the keyboard, and is announced as disabled; the bar never calls
+  /// `onDestinationSelected` for it.
+  final bool enabled;
+
   /// The icon for the destination in the given state.
   IconData iconFor({required bool selected}) => selected ? fillIcon : lineIcon;
 
@@ -66,7 +72,8 @@ class NavBarDestination {
           other.semanticLabel == semanticLabel &&
           other.tooltip == tooltip &&
           other.showBadge == showBadge &&
-          other.badgeLabel == badgeLabel;
+          other.badgeLabel == badgeLabel &&
+          other.enabled == enabled;
 
   @override
   int get hashCode => Object.hash(
@@ -77,5 +84,6 @@ class NavBarDestination {
     tooltip,
     showBadge,
     badgeLabel,
+    enabled,
   );
 }
