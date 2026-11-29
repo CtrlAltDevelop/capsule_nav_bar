@@ -1282,4 +1282,35 @@ void main() {
       expect(decoration.gradient, isNull);
     });
   });
+
+  group('disabled destination', () {
+    testWidgets('ignores taps and is announced as disabled', (tester) async {
+      final taps = <int>[];
+      await tester.pumpWidget(
+        host(
+          CapsuleNavBar(
+            destinations: const [
+              NavBarDestination(label: 'Home', lineIcon: Icons.home_outlined),
+              NavBarDestination(
+                label: 'Locked',
+                lineIcon: Icons.lock_outline,
+                enabled: false,
+              ),
+            ],
+            activeIndex: 0,
+            onDestinationSelected: taps.add,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Locked'));
+      await tester.pump();
+      expect(taps, isEmpty);
+      await tester.tap(find.text('Home'));
+      expect(taps, [0]);
+      expect(
+        tester.getSemantics(find.text('Locked')),
+        isSemantics(label: 'Locked', hasEnabledState: true, isEnabled: false),
+      );
+    });
+  });
 }
