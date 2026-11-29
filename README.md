@@ -151,9 +151,6 @@ const NavBarDestination(
 )
 ```
 
-### With a router
-
-`onDestinationSelected` owns the navigation, so a `StatefulNavigationShell`
 ### Disabled destinations
 
 `enabled: false` dims a destination and takes it out of play: taps and the
@@ -171,6 +168,9 @@ const NavBarDestination(
 drops straight in. The bar highlights the tap before calling you, so it answers
 the touch even while the branch switch is in flight, and an out-of-range
 `activeIndex` — the `-1` a router reports between branches — leaves the
+### With a router
+
+`onDestinationSelected` owns the navigation, so a `StatefulNavigationShell`
 highlight where it is instead of blinking it off.
 
 ```dart
