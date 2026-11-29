@@ -70,7 +70,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.4.1 <2.0.0"
+  capsule_nav_bar: ">=1.5.0 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
@@ -154,6 +154,20 @@ const NavBarDestination(
 ### With a router
 
 `onDestinationSelected` owns the navigation, so a `StatefulNavigationShell`
+### Disabled destinations
+
+`enabled: false` dims a destination and takes it out of play: taps and the
+keyboard are ignored, `onDestinationSelected` is never called for it, and
+screen readers announce it as disabled.
+
+```dart
+const NavBarDestination(
+  label: 'Pro',
+  lineIcon: Icons.lock_outline,
+  enabled: false,
+)
+```
+
 drops straight in. The bar highlights the tap before calling you, so it answers
 the touch even while the branch switch is in flight, and an out-of-range
 `activeIndex` — the `-1` a router reports between branches — leaves the
