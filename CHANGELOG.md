@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
+
 ## 1.5.0
 
 - **Added:** `NavBarDestination.enabled` — `false` dims the destination, ignores
