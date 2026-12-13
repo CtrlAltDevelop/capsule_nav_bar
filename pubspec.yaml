@@ -15,8 +15,8 @@ topics:
   - widget
 
 environment:
-  sdk: ^3.14.0
-  flutter: ">=3.50.0"
+  sdk: ^3.14.3
+  flutter: ">=3.50.3"
 
 dependencies:
   flutter:
@@ -42,3 +42,7 @@ screenshots:
       label, the others shrink to icons, so a long title such as Social Trade
       fits.
     path: screenshots/active_label_only.png
+
+dependency_overrides:
+  material_color_utilities: 0.13.1
+  test_api: 0.7.16
