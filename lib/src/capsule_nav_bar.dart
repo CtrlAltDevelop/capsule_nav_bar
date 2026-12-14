@@ -65,6 +65,7 @@ class CapsuleNavBar extends StatefulWidget {
     this.axis = Axis.horizontal,
     this.hapticFeedback = false,
     this.showLabels = true,
+    this.iconBuilder,
     this.showScrim = true,
     this.activeLabelOnly,
     this.activeIconScale,
@@ -138,6 +139,11 @@ class CapsuleNavBar extends StatefulWidget {
   /// [NavBarDestination.tooltip] says otherwise, shown as the long-press
   /// tooltip.
   final bool showLabels;
+
+  /// Builds each destination's icon instead of the plain `Icon` drawn from
+  /// [NavBarDestination.lineIcon] / [NavBarDestination.fillIcon]. The badge is
+  /// still drawn over the result.
+  final NavBarIconBuilder? iconBuilder;
 
   /// Whether to fade a scrim up behind the bar. Needs
   /// [CapsuleNavBarTheme.scrimColor] to be set; without it nothing is drawn.
@@ -469,6 +475,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                     activeLabelOnly: theme.activeLabelOnly,
                     vertical: vertical,
                     showLabels: widget.showLabels,
+                    iconBuilder: widget.iconBuilder,
                     itemExtent: itemExtent,
                     expanded:
                         !vertical &&
@@ -531,6 +538,7 @@ class _Bar extends StatelessWidget {
     required this.expanded,
     required this.vertical,
     required this.showLabels,
+    required this.iconBuilder,
     required this.itemExtent,
     required this.onTap,
     required this.cache,
@@ -547,6 +555,7 @@ class _Bar extends StatelessWidget {
   final bool expanded;
   final bool vertical;
   final bool showLabels;
+  final NavBarIconBuilder? iconBuilder;
   final double itemExtent;
   final ValueChanged<int> onTap;
   final _DestinationTile Function(_DestinationTile) cache;
@@ -574,6 +583,7 @@ class _Bar extends StatelessWidget {
               activeLabelOnly: activeLabelOnly,
               expanded: expanded,
               showLabels: showLabels,
+              iconBuilder: iconBuilder,
               duration: duration,
               curve: curve,
               onTap: () => onTap(i),
@@ -807,6 +817,7 @@ class _DestinationTile extends StatefulWidget {
     required this.activeLabelOnly,
     required this.expanded,
     required this.showLabels,
+    required this.iconBuilder,
     required this.duration,
     required this.curve,
     required this.onTap,
@@ -821,6 +832,7 @@ class _DestinationTile extends StatefulWidget {
   final bool activeLabelOnly;
   final bool expanded;
   final bool showLabels;
+  final NavBarIconBuilder? iconBuilder;
   final Duration duration;
   final Curve curve;
   final VoidCallback onTap;
@@ -837,6 +849,7 @@ class _DestinationTile extends StatefulWidget {
       other.activeLabelOnly == activeLabelOnly &&
       other.expanded == expanded &&
       other.showLabels == showLabels &&
+      other.iconBuilder == iconBuilder &&
       other.duration == duration &&
       other.curve == curve;
 
@@ -912,22 +925,21 @@ class _DestinationTileState extends State<_DestinationTile> {
             : (widget.expanded && selected ? theme.expandedIconScale : 1));
     // The size only ever changes in the uneven layouts, so the equal one skips
     // the animation widget altogether.
+    Widget glyph(BuildContext context, double size) =>
+        widget.iconBuilder?.call(context, destination, selected, color, size) ??
+        Icon(
+          destination.iconFor(selected: selected),
+          size: size,
+          color: color,
+        );
     var icon = widget.expanded
         ? TweenAnimationBuilder<double>(
             tween: Tween(end: iconSize),
             duration: duration,
             curve: widget.curve,
-            builder: (context, size, _) => Icon(
-              destination.iconFor(selected: selected),
-              size: size,
-              color: color,
-            ),
+            builder: (context, size, _) => glyph(context, size),
           )
-        : Icon(
-            destination.iconFor(selected: selected),
-            size: iconSize,
-            color: color,
-          );
+        : glyph(context, iconSize);
     if (destination.hasBadge) {
       final badgeLabel = destination.effectiveBadgeLabel;
       icon = Badge(

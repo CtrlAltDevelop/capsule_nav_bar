@@ -140,3 +140,17 @@ class NavBarMenuItem {
   @override
   int get hashCode => Object.hash(label, onSelected);
 }
+
+/// Builds a destination's icon in place of the plain `Icon`, for animated or
+/// custom artwork (a Lottie, a rive state machine, an [AnimatedIcon]).
+///
+/// [color] and [size] are the resolved, already-animated values the bar would
+/// have given its own icon, so the result looks at home beside the others.
+typedef NavBarIconBuilder =
+    Widget Function(
+      BuildContext context,
+      NavBarDestination destination,
+      bool selected,
+      Color color,
+      double size,
+    );

@@ -49,4 +49,56 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
   });
+
+  group('iconBuilder', () {
+    testWidgets('replaces the icon and receives selection, colour, size', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      await tester.pumpWidget(
+        host(
+          CapsuleNavBar(
+            destinations: dests,
+            activeIndex: 1,
+            onDestinationSelected: (_) {},
+            selectedItemColor: const Color(0xFF112233),
+            iconBuilder: (context, destination, selected, color, size) {
+              if (selected) {
+                calls.add('${destination.label}:$color:$size');
+              }
+              return SizedBox(
+                key: Key('icon-${destination.label}-$selected'),
+                width: size,
+                height: size,
+              );
+            },
+          ),
+        ),
+      );
+      expect(find.byType(Icon), findsNothing);
+      expect(find.byKey(const Key('icon-Search-true')), findsOneWidget);
+      expect(find.byKey(const Key('icon-Home-false')), findsOneWidget);
+      expect(calls.single, startsWith('Search:${const Color(0xFF112233)}'));
+    });
+
+    testWidgets('still wears the badge', (tester) async {
+      await tester.pumpWidget(
+        host(
+          CapsuleNavBar(
+            destinations: const [
+              NavBarDestination(
+                label: 'Home',
+                lineIcon: Icons.home,
+                badgeCount: 3,
+              ),
+            ],
+            activeIndex: 0,
+            onDestinationSelected: (_) {},
+            iconBuilder: (_, _, _, _, size) => SizedBox.square(dimension: size),
+          ),
+        ),
+      );
+      expect(find.text('3'), findsOneWidget);
+    });
+  });
 }
