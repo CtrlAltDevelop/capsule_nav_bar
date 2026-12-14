@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.0
+## 1.6.0
 
 - **Tested:** RTL audit — destination order, indicator slide (also in the uneven
   layout), badge corner, rail and long-press menu are covered by `rtl_test.dart`;
@@ -9,9 +9,6 @@
 - **Added:** `CapsuleNavBar.iconBuilder` — custom or animated destination icons.
 - **Added:** `CapsuleNavBar.onSelectedDoubleTap` — double tap on the selected
   destination (e.g. scroll to top); a single tap on it waits ~300 ms while set.
-
-## 1.6.0
-
 - **Added:** `NavBarDestination.badgeCount` / `badgeMaxCount` — a numeric badge
   that caps as `99+` and hides at zero (`showBadge` / `badgeLabel` still work).
 - **Added:** `CapsuleNavBar.distanceScaledDuration` — `duration` applies per
