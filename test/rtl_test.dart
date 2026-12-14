@@ -110,7 +110,9 @@ void main() {
     expect(badge.dy, lessThan(icon.center.dy));
   });
 
-  testWidgets('rail hugs the right edge-aligned stack in RTL', (tester) async {
+  testWidgets('rail keeps its column and top-down order in RTL', (
+    tester,
+  ) async {
     await tester.pumpWidget(host(bar(axis: Axis.vertical)));
     await tester.pumpAndSettle();
     // Indicator and tiles stay aligned in one column and order is top-down.
