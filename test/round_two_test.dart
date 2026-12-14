@@ -101,4 +101,53 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     });
   });
+
+  group('onSelectedDoubleTap', () {
+    testWidgets('fires only for a double tap on the selected destination', (
+      tester,
+    ) async {
+      final doubled = <int>[];
+      final selected = <int>[];
+      await tester.pumpWidget(
+        host(
+          CapsuleNavBar(
+            destinations: dests,
+            activeIndex: 1,
+            onDestinationSelected: selected.add,
+            onSelectedDoubleTap: doubled.add,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Search'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Search'));
+      await tester.pumpAndSettle();
+      expect(doubled, [1]);
+
+      // Unselected: a double tap is two plain taps, never the callback.
+      selected.clear();
+      await tester.tap(find.text('Home'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(doubled, [1]);
+      expect(selected, [0, 0]);
+    });
+
+    testWidgets('without it a tap is reported at once', (tester) async {
+      final selected = <int>[];
+      await tester.pumpWidget(
+        host(
+          CapsuleNavBar(
+            destinations: dests,
+            activeIndex: 1,
+            onDestinationSelected: selected.add,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Search'));
+      await tester.pump();
+      expect(selected, [1]);
+    });
+  });
 }

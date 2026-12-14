@@ -66,6 +66,7 @@ class CapsuleNavBar extends StatefulWidget {
     this.hapticFeedback = false,
     this.showLabels = true,
     this.iconBuilder,
+    this.onSelectedDoubleTap,
     this.showScrim = true,
     this.activeLabelOnly,
     this.activeIconScale,
@@ -144,6 +145,15 @@ class CapsuleNavBar extends StatefulWidget {
   /// [NavBarDestination.lineIcon] / [NavBarDestination.fillIcon]. The badge is
   /// still drawn over the result.
   final NavBarIconBuilder? iconBuilder;
+
+  /// Called with the index when the already-selected destination is double
+  /// tapped, e.g. to scroll its page back to the top.
+  ///
+  /// Only the selected destination listens, so a tap elsewhere is never
+  /// delayed; on the selected one a single tap is held back by the platform's
+  /// double-tap window (about 300 ms) while this is set, and not reported when
+  /// it turns out to be the first half of a double tap.
+  final ValueChanged<int>? onSelectedDoubleTap;
 
   /// Whether to fade a scrim up behind the bar. Needs
   /// [CapsuleNavBarTheme.scrimColor] to be set; without it nothing is drawn.
@@ -482,6 +492,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                         (theme.activeLabelOnly ||
                             theme.activeItemWidth != null),
                     onTap: _handleTap,
+                    onDoubleTap: widget.onSelectedDoubleTap,
                     cache: _cached,
                     duration: duration,
                     curve: widget.curve,
@@ -541,6 +552,7 @@ class _Bar extends StatelessWidget {
     required this.iconBuilder,
     required this.itemExtent,
     required this.onTap,
+    required this.onDoubleTap,
     required this.cache,
     required this.duration,
     required this.curve,
@@ -558,6 +570,7 @@ class _Bar extends StatelessWidget {
   final NavBarIconBuilder? iconBuilder;
   final double itemExtent;
   final ValueChanged<int> onTap;
+  final ValueChanged<int>? onDoubleTap;
   final _DestinationTile Function(_DestinationTile) cache;
   final Duration duration;
   final Curve curve;
@@ -587,6 +600,9 @@ class _Bar extends StatelessWidget {
               duration: duration,
               curve: curve,
               onTap: () => onTap(i),
+              onDoubleTap: i == activeIndex && onDoubleTap != null
+                  ? () => onDoubleTap!(i)
+                  : null,
             ),
           );
 
@@ -821,6 +837,7 @@ class _DestinationTile extends StatefulWidget {
     required this.duration,
     required this.curve,
     required this.onTap,
+    required this.onDoubleTap,
   });
 
   final NavBarDestination destination;
@@ -837,6 +854,9 @@ class _DestinationTile extends StatefulWidget {
   final Curve curve;
   final VoidCallback onTap;
 
+  /// Set on the selected destination only.
+  final VoidCallback? onDoubleTap;
+
   /// Whether [other] would draw the same. The tap closure is left out: it is
   /// rebuilt with every bar build but always reaches the same handler.
   bool sameLook(_DestinationTile other) =>
@@ -850,6 +870,7 @@ class _DestinationTile extends StatefulWidget {
       other.expanded == expanded &&
       other.showLabels == showLabels &&
       other.iconBuilder == iconBuilder &&
+      (other.onDoubleTap == null) == (onDoubleTap == null) &&
       other.duration == duration &&
       other.curve == curve;
 
@@ -1058,6 +1079,7 @@ class _DestinationTileState extends State<_DestinationTile> {
           // traversal order and answers Enter and Space, which a bare
           // GestureDetector never did.
           onTap: enabled ? _activate : null,
+          onDoubleTap: enabled ? widget.onDoubleTap : null,
           onLongPress: enabled && hasMenu ? _openMenu : null,
           onFocusChange: (focused) => setState(() => _focused = focused),
           customBorder: theme.resolvedIndicatorShape,
