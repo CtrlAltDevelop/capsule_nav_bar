@@ -64,6 +64,7 @@ class CapsuleNavBar extends StatefulWidget {
     this.distanceScaledDuration = false,
     this.axis = Axis.horizontal,
     this.hapticFeedback = false,
+    this.showLabels = true,
     this.showScrim = true,
     this.activeLabelOnly,
     this.activeIconScale,
@@ -131,6 +132,12 @@ class CapsuleNavBar extends StatefulWidget {
 
   /// Whether a tap that changes the selection gives a selection-click haptic.
   final bool hapticFeedback;
+
+  /// Whether destinations draw their labels. `false` gives an icon-only bar;
+  /// the label is still announced by screen readers and, unless
+  /// [NavBarDestination.tooltip] says otherwise, shown as the long-press
+  /// tooltip.
+  final bool showLabels;
 
   /// Whether to fade a scrim up behind the bar. Needs
   /// [CapsuleNavBarTheme.scrimColor] to be set; without it nothing is drawn.
@@ -461,6 +468,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                     activeIndex: activeIndex,
                     activeLabelOnly: theme.activeLabelOnly,
                     vertical: vertical,
+                    showLabels: widget.showLabels,
                     itemExtent: itemExtent,
                     expanded:
                         !vertical &&
@@ -522,6 +530,7 @@ class _Bar extends StatelessWidget {
     required this.activeLabelOnly,
     required this.expanded,
     required this.vertical,
+    required this.showLabels,
     required this.itemExtent,
     required this.onTap,
     required this.cache,
@@ -537,6 +546,7 @@ class _Bar extends StatelessWidget {
   final bool activeLabelOnly;
   final bool expanded;
   final bool vertical;
+  final bool showLabels;
   final double itemExtent;
   final ValueChanged<int> onTap;
   final _DestinationTile Function(_DestinationTile) cache;
@@ -563,6 +573,7 @@ class _Bar extends StatelessWidget {
               selected: i == activeIndex,
               activeLabelOnly: activeLabelOnly,
               expanded: expanded,
+              showLabels: showLabels,
               duration: duration,
               curve: curve,
               onTap: () => onTap(i),
@@ -795,6 +806,7 @@ class _DestinationTile extends StatefulWidget {
     required this.selected,
     required this.activeLabelOnly,
     required this.expanded,
+    required this.showLabels,
     required this.duration,
     required this.curve,
     required this.onTap,
@@ -808,6 +820,7 @@ class _DestinationTile extends StatefulWidget {
   final bool selected;
   final bool activeLabelOnly;
   final bool expanded;
+  final bool showLabels;
   final Duration duration;
   final Curve curve;
   final VoidCallback onTap;
@@ -823,6 +836,7 @@ class _DestinationTile extends StatefulWidget {
       other.selected == selected &&
       other.activeLabelOnly == activeLabelOnly &&
       other.expanded == expanded &&
+      other.showLabels == showLabels &&
       other.duration == duration &&
       other.curve == curve;
 
@@ -889,7 +903,8 @@ class _DestinationTileState extends State<_DestinationTile> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : widget.duration;
-    final showLabel = !widget.activeLabelOnly || selected;
+    final showLabel =
+        widget.showLabels && (!widget.activeLabelOnly || selected);
     final iconSize =
         theme.iconSize *
         (widget.activeLabelOnly
@@ -965,36 +980,39 @@ class _DestinationTileState extends State<_DestinationTile> {
           icon,
           // In the active-only mode the label folds away and fades rather than
           // popping out. Otherwise it is plain, as there is nothing to animate.
-          Flexible(
-            child: !widget.activeLabelOnly
-                ? label
-                : AnimatedSwitcher(
-                    duration: duration,
-                    switchInCurve: widget.curve,
-                    switchOutCurve: widget.curve,
-                    transitionBuilder: (child, animation) => SizeTransition(
-                      sizeFactor: animation,
-                      child: FadeTransition(opacity: animation, child: child),
+          if (widget.showLabels)
+            Flexible(
+              child: !widget.activeLabelOnly
+                  ? label
+                  : AnimatedSwitcher(
+                      duration: duration,
+                      switchInCurve: widget.curve,
+                      switchOutCurve: widget.curve,
+                      transitionBuilder: (child, animation) => SizeTransition(
+                        sizeFactor: animation,
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                      child: showLabel
+                          ? KeyedSubtree(
+                              key: const ValueKey(true),
+                              // SizeTransition start-aligns its child, so the
+                              // label spans the tile to stay centred.
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: label,
+                              ),
+                            )
+                          : const SizedBox.shrink(key: ValueKey(false)),
                     ),
-                    child: showLabel
-                        ? KeyedSubtree(
-                            key: const ValueKey(true),
-                            // SizeTransition start-aligns its child, so the
-                            // label spans the tile to stay centred.
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: label,
-                            ),
-                          )
-                        : const SizedBox.shrink(key: ValueKey(false)),
-                  ),
-          ),
+            ),
         ],
       ),
     );
 
-    if (destination.tooltip != null && !hasMenu) {
-      content = Tooltip(message: destination.tooltip!, child: content);
+    final tooltip =
+        destination.tooltip ?? (widget.showLabels ? null : destination.label);
+    if (tooltip != null && !hasMenu) {
+      content = Tooltip(message: tooltip, child: content);
     }
 
     // "Tab 2 of 3", as Material's own bar announces. The web's tab role already
