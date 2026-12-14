@@ -1,5 +1,7 @@
 # capsule_nav_bar
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/capsule_nav_bar/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/capsule_nav_bar.svg)](https://pub.dev/packages/capsule_nav_bar)
 [![pub points](https://img.shields.io/pub/points/capsule_nav_bar)](https://pub.dev/packages/capsule_nav_bar/score)
 [![CI](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml)
