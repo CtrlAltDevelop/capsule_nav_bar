@@ -3,7 +3,7 @@ description: >-
   A bottom navigation bar that floats over the content as a rounded capsule,
   its selection marked by a pill sliding between destinations.
 version: 1.5.1
-homepage: https://github.com/CtrlAltDevelop
+homepage: https://github.com/CtrlAltDevelop/capsule_nav_bar
 repository: https://github.com/CtrlAltDevelop/capsule_nav_bar
 documentation: https://ctrlaltdevelop.github.io/capsule_nav_bar/
 issue_tracker: https://github.com/CtrlAltDevelop/capsule_nav_bar/issues
@@ -15,8 +15,7 @@ topics:
   - widget
 
 environment:
-  sdk: ^3.14.3
-  flutter: ">=3.50.3"
+  sdk: ^3.12.0
 
 dependencies:
   flutter:
@@ -42,7 +41,3 @@ screenshots:
       label, the others shrink to icons, so a long title such as Social Trade
       fits.
     path: screenshots/active_label_only.png
-
-dependency_overrides:
-  material_color_utilities: 0.13.1
-  test_api: 0.7.16
