@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - **Tested:** RTL audit — destination order, indicator slide (also in the uneven
   layout), badge corner, rail and long-press menu are covered by `rtl_test.dart`;
