@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Added:** `CapsuleNavBar.showLabels` — `false` draws an icon-only bar.
+- **Added:** `CapsuleNavBar.iconBuilder` — custom or animated destination icons.
+- **Added:** `CapsuleNavBar.onSelectedDoubleTap` — double tap on the selected
+  destination (e.g. scroll to top); a single tap on it waits ~300 ms while set.
+
 ## 1.6.0
 
 - **Added:** `NavBarDestination.badgeCount` / `badgeMaxCount` — a numeric badge
