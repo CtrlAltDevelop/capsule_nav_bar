@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// One destination of a [CapsuleNavBar].
@@ -30,6 +31,9 @@ class NavBarDestination {
     this.showBadge = false,
     this.badgeLabel,
     this.enabled = true,
+    this.badgeCount,
+    this.badgeMaxCount = 99,
+    this.menuItems = const [],
   }) : fillIcon = fillIcon ?? lineIcon;
 
   /// The text shown under the icon.
@@ -59,6 +63,27 @@ class NavBarDestination {
   /// `onDestinationSelected` for it.
   final bool enabled;
 
+  /// A numeric badge: shown while above zero, as `99+` past [badgeMaxCount].
+  /// When set it wins over [showBadge] and [badgeLabel].
+  final int? badgeCount;
+
+  /// The largest count shown in full by [badgeCount].
+  final int badgeMaxCount;
+
+  /// Entries of the menu opened by long-pressing the destination. No menu
+  /// (and no [tooltip] suppression) when empty.
+  final List<NavBarMenuItem> menuItems;
+
+  /// Whether any badge is drawn.
+  bool get hasBadge => badgeCount != null ? badgeCount! > 0 : showBadge;
+
+  /// The badge text, or null for a bare dot (or no badge).
+  String? get effectiveBadgeLabel {
+    final count = badgeCount;
+    if (count == null) return badgeLabel;
+    return count > badgeMaxCount ? '$badgeMaxCount+' : '$count';
+  }
+
   /// The icon for the destination in the given state.
   IconData iconFor({required bool selected}) => selected ? fillIcon : lineIcon;
 
@@ -73,7 +98,10 @@ class NavBarDestination {
           other.tooltip == tooltip &&
           other.showBadge == showBadge &&
           other.badgeLabel == badgeLabel &&
-          other.enabled == enabled;
+          other.enabled == enabled &&
+          other.badgeCount == badgeCount &&
+          other.badgeMaxCount == badgeMaxCount &&
+          listEquals(other.menuItems, menuItems);
 
   @override
   int get hashCode => Object.hash(
@@ -85,5 +113,44 @@ class NavBarDestination {
     showBadge,
     badgeLabel,
     enabled,
+    badgeCount,
+    badgeMaxCount,
+    Object.hashAll(menuItems),
   );
 }
+
+/// One entry of a destination's long-press menu.
+@immutable
+class NavBarMenuItem {
+  /// Creates an entry labelled [label] that runs [onSelected] when chosen.
+  const NavBarMenuItem({required this.label, required this.onSelected});
+
+  /// The entry's text.
+  final String label;
+
+  /// Called when the entry is chosen.
+  final VoidCallback onSelected;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NavBarMenuItem &&
+      other.label == label &&
+      other.onSelected == onSelected;
+
+  @override
+  int get hashCode => Object.hash(label, onSelected);
+}
+
+/// Builds a destination's icon in place of the plain `Icon`, for animated or
+/// custom artwork (a Lottie, a rive state machine, an [AnimatedIcon]).
+///
+/// [color] and [size] are the resolved, already-animated values the bar would
+/// have given its own icon, so the result looks at home beside the others.
+typedef NavBarIconBuilder =
+    Widget Function(
+      BuildContext context,
+      NavBarDestination destination,
+      bool selected,
+      Color color,
+      double size,
+    );

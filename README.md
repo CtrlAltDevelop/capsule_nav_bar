@@ -1,5 +1,7 @@
 # capsule_nav_bar
 
+**[Try the live demo →](https://ctrlaltdevelop.github.io/capsule_nav_bar/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/capsule_nav_bar.svg)](https://pub.dev/packages/capsule_nav_bar)
 [![pub points](https://img.shields.io/pub/points/capsule_nav_bar)](https://pub.dev/packages/capsule_nav_bar/score)
 [![CI](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml)
@@ -73,7 +75,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.5.0 <2.0.0"
+  capsule_nav_bar: ">=1.6.0 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
@@ -185,6 +187,34 @@ CapsuleNavBar(
       shell.goBranch(i, initialLocation: i == shell.currentIndex),
 )
 ```
+
+## More ways to use the bar
+
+```dart
+CapsuleNavBar(
+  axis: Axis.vertical,            // a rail: stacked, the pill slides down
+  distanceScaledDuration: true,   // `duration` is per step travelled
+  hapticFeedback: true,           // selection click when the selection changes
+  destinations: const [
+    NavBarDestination(
+      label: 'Inbox',
+      lineIcon: Icons.inbox_outlined,
+      badgeCount: 120,            // shows "99+"; hidden at 0
+      badgeMaxCount: 99,
+      menuItems: [                // opened by a long press
+        NavBarMenuItem(label: 'Mark all read', onSelected: markAllRead),
+      ],
+    ),
+    // ...
+  ],
+  activeIndex: _index,
+  onDestinationSelected: (i) => setState(() => _index = i),
+)
+```
+
+A destination with `menuItems` shows them in a menu on long press (its
+`tooltip` is then not used). Only the tiles whose look changed rebuild when the
+selection moves. The rail honours RTL like the horizontal bar does.
 
 ## Theming
 
@@ -331,7 +361,9 @@ not at the bottom of the screen at all.
 - With "reduce motion" set the indicator snaps to the selection rather than
   sliding to it.
 - The indicator is positioned with `AlignmentDirectional`, so it starts from the
-  right and slides leftwards under `TextDirection.rtl`.
+  right and slides leftwards under `TextDirection.rtl`. Destination order, the
+  badge corner (top-left), the rail and the long-press menu are covered by RTL
+  widget tests.
 
 ## Example
 

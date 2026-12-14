@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Goldens are rasterised, so they are tagged and run on one platform only —
-/// see the `golden` job in `.github/workflows/ci.yaml`. Regenerate them with
+/// CI skips them; see `dart_test.yaml`. Regenerate them with
 /// `flutter test --update-goldens test/goldens_test.dart`.
 void main() {
   const destinations = [

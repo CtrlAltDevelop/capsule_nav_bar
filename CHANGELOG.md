@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.0
+
+- **Tested:** RTL audit — destination order, indicator slide (also in the uneven
+  layout), badge corner, rail and long-press menu are covered by `rtl_test.dart`;
+  no mirroring bugs were found.
+- **Added:** `CapsuleNavBar.showLabels` — `false` draws an icon-only bar.
+- **Added:** `CapsuleNavBar.iconBuilder` — custom or animated destination icons.
+- **Added:** `CapsuleNavBar.onSelectedDoubleTap` — double tap on the selected
+  destination (e.g. scroll to top); a single tap on it waits ~300 ms while set.
+- **Added:** `NavBarDestination.badgeCount` / `badgeMaxCount` — a numeric badge
+  that caps as `99+` and hides at zero (`showBadge` / `badgeLabel` still work).
+- **Added:** `CapsuleNavBar.distanceScaledDuration` — `duration` applies per
+  step, so a longer slide takes proportionally longer.
+- **Added:** `CapsuleNavBar.axis` — `Axis.vertical` draws a rail.
+- **Added:** `NavBarDestination.menuItems` (`NavBarMenuItem`) — a long-press menu.
+- **Added:** `CapsuleNavBar.hapticFeedback` — selection click on a changed tap.
+- **Performance:** tiles whose look is unchanged are no longer rebuilt when the
+  selection moves.
+
 ## 1.5.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
