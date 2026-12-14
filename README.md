@@ -361,7 +361,9 @@ not at the bottom of the screen at all.
 - With "reduce motion" set the indicator snaps to the selection rather than
   sliding to it.
 - The indicator is positioned with `AlignmentDirectional`, so it starts from the
-  right and slides leftwards under `TextDirection.rtl`.
+  right and slides leftwards under `TextDirection.rtl`. Destination order, the
+  badge corner (top-left), the rail and the long-press menu are covered by RTL
+  widget tests.
 
 ## Example
 

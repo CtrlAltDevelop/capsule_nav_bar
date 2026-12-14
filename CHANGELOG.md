@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tested:** RTL audit — destination order, indicator slide (also in the uneven
+  layout), badge corner, rail and long-press menu are covered by `rtl_test.dart`;
+  no mirroring bugs were found.
 - **Added:** `CapsuleNavBar.showLabels` — `false` draws an icon-only bar.
 - **Added:** `CapsuleNavBar.iconBuilder` — custom or animated destination icons.
 - **Added:** `CapsuleNavBar.onSelectedDoubleTap` — double tap on the selected
