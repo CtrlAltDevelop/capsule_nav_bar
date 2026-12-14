@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import 'capsule_nav_bar_theme.dart';
@@ -60,6 +61,9 @@ class CapsuleNavBar extends StatefulWidget {
     required this.onDestinationSelected,
     this.duration = kCapsuleNavBarDuration,
     this.curve = Curves.easeInOut,
+    this.distanceScaledDuration = false,
+    this.axis = Axis.horizontal,
+    this.hapticFeedback = false,
     this.showScrim = true,
     this.activeLabelOnly,
     this.activeIconScale,
@@ -115,6 +119,18 @@ class CapsuleNavBar extends StatefulWidget {
 
   /// The curve the indicator slides on.
   final Curve curve;
+
+  /// Whether [duration] is per step: sliding across two destinations then takes
+  /// twice as long as sliding across one, so the pill's speed stays constant.
+  final bool distanceScaledDuration;
+
+  /// [Axis.vertical] lays the bar out as a rail — destinations stacked top to
+  /// bottom, the pill sliding down — for tablets and desktop. The uneven
+  /// `activeLabelOnly` / `activeItemWidth` layouts apply to horizontal only.
+  final Axis axis;
+
+  /// Whether a tap that changes the selection gives a selection-click haptic.
+  final bool hapticFeedback;
 
   /// Whether to fade a scrim up behind the bar. Needs
   /// [CapsuleNavBarTheme.scrimColor] to be set; without it nothing is drawn.
@@ -226,6 +242,10 @@ class CapsuleNavBar extends StatefulWidget {
   /// Screen-reader label for the bar as a whole.
   final String? semanticLabel;
 
+  /// Test hook: called with the index of each destination tile as it builds.
+  @visibleForTesting
+  static void Function(int index)? debugOnTileBuild;
+
   /// Key on the sliding indicator, so host tests can find and measure it.
   static const Key indicatorKey = Key('capsule_nav_bar.indicator');
 
@@ -291,6 +311,23 @@ class CapsuleNavBar extends StatefulWidget {
 
 class _CapsuleNavBarState extends State<CapsuleNavBar> {
   late int _activeIndex = widget.activeIndex;
+  int _steps = 1;
+
+  // Tiles are handed back as the very same widget when nothing about them
+  // changed, which Flutter takes as "no need to rebuild": a selection change
+  // rebuilds the two tiles involved, not all of them.
+  final _tiles = <int, _DestinationTile>{};
+
+  _DestinationTile _cached(_DestinationTile fresh) {
+    final old = _tiles[fresh.index];
+    if (old != null && old.sameLook(fresh)) return old;
+    return _tiles[fresh.index] = fresh;
+  }
+
+  void _moveTo(int index) {
+    _steps = math.max(1, (index - _activeIndex).abs());
+    _activeIndex = index;
+  }
 
   @override
   void didUpdateWidget(CapsuleNavBar oldWidget) {
@@ -302,7 +339,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     if (widget.activeIndex != oldWidget.activeIndex &&
         _isValid(widget.activeIndex) &&
         widget.activeIndex != _activeIndex) {
-      setState(() => _activeIndex = widget.activeIndex);
+      setState(() => _moveTo(widget.activeIndex));
     }
   }
 
@@ -311,7 +348,10 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   /// Highlights the tap before reporting it, so the bar answers the touch even
   /// while the host is still switching route.
   void _handleTap(int index) {
-    if (index != _activeIndex) setState(() => _activeIndex = index);
+    if (index != _activeIndex) {
+      if (widget.hapticFeedback) HapticFeedback.selectionClick();
+      setState(() => _moveTo(index));
+    }
     widget.onDestinationSelected(index);
   }
 
@@ -359,6 +399,10 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     final barPadding = theme.barPadding.resolve(direction);
     final scrimColor = theme.scrimColor;
     final activeIndex = _isValid(_activeIndex) ? _activeIndex : 0;
+    final vertical = widget.axis == Axis.vertical;
+    final duration = widget.distanceScaledDuration
+        ? widget.duration * _steps
+        : widget.duration;
 
     // The home indicator (or gesture bar) is added under the bar rather than
     // eaten out of its margin, so the bar floats the full margin above it.
@@ -383,10 +427,17 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
           // The bar sizes itself to its destinations, and gives up width only
           // when what it is offered cannot hold them.
           final count = widget.destinations.length;
-          final wanted =
-              count * theme.itemWidth +
-              (count - 1) * theme.itemSpacing +
-              barPadding.horizontal;
+          final itemExtent = height - barPadding.vertical;
+          final wanted = vertical
+              ? theme.itemWidth + barPadding.horizontal
+              : count * theme.itemWidth +
+                    (count - 1) * theme.itemSpacing +
+                    barPadding.horizontal;
+          final barHeight = vertical
+              ? count * itemExtent +
+                    (count - 1) * theme.itemSpacing +
+                    barPadding.vertical
+              : height;
           final available = constraints.hasBoundedWidth
               ? math.max(0.0, constraints.maxWidth - margin.horizontal)
               : wanted;
@@ -409,13 +460,18 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                     destinations: widget.destinations,
                     activeIndex: activeIndex,
                     activeLabelOnly: theme.activeLabelOnly,
+                    vertical: vertical,
+                    itemExtent: itemExtent,
                     expanded:
-                        theme.activeLabelOnly || theme.activeItemWidth != null,
+                        !vertical &&
+                        (theme.activeLabelOnly ||
+                            theme.activeItemWidth != null),
                     onTap: _handleTap,
-                    duration: widget.duration,
+                    cache: _cached,
+                    duration: duration,
                     curve: widget.curve,
                     width: math.min(wanted, available),
-                    height: height,
+                    height: barHeight,
                   ),
                 ),
               ),
@@ -465,7 +521,10 @@ class _Bar extends StatelessWidget {
     required this.activeIndex,
     required this.activeLabelOnly,
     required this.expanded,
+    required this.vertical,
+    required this.itemExtent,
     required this.onTap,
+    required this.cache,
     required this.duration,
     required this.curve,
     required this.width,
@@ -477,7 +536,10 @@ class _Bar extends StatelessWidget {
   final int activeIndex;
   final bool activeLabelOnly;
   final bool expanded;
+  final bool vertical;
+  final double itemExtent;
   final ValueChanged<int> onTap;
+  final _DestinationTile Function(_DestinationTile) cache;
   final Duration duration;
   final Curve curve;
   final double width;
@@ -491,18 +553,20 @@ class _Bar extends StatelessWidget {
       padding: theme.barPadding,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          _DestinationTile tile(int i) => _DestinationTile(
-            destination: destinations[i],
-            index: i,
-            count: destinations.length,
-            theme: theme,
-            textTheme: textTheme,
-            selected: i == activeIndex,
-            activeLabelOnly: activeLabelOnly,
-            expanded: expanded,
-            duration: duration,
-            curve: curve,
-            onTap: () => onTap(i),
+          _DestinationTile tile(int i) => cache(
+            _DestinationTile(
+              destination: destinations[i],
+              index: i,
+              count: destinations.length,
+              theme: theme,
+              textTheme: textTheme,
+              selected: i == activeIndex,
+              activeLabelOnly: activeLabelOnly,
+              expanded: expanded,
+              duration: duration,
+              curve: curve,
+              onTap: () => onTap(i),
+            ),
           );
 
           // The selected destination takes more of the bar than the rest — a
@@ -569,10 +633,11 @@ class _Bar extends StatelessWidget {
             );
           }
 
-          final itemWidth =
-              (constraints.maxWidth -
-                  (destinations.length - 1) * theme.itemSpacing) /
-              destinations.length;
+          final itemWidth = vertical
+              ? constraints.maxWidth
+              : (constraints.maxWidth -
+                        (destinations.length - 1) * theme.itemSpacing) /
+                    destinations.length;
           return Stack(
             children: [
               _Indicator(
@@ -580,12 +645,14 @@ class _Bar extends StatelessWidget {
                 duration: duration,
                 curve: curve,
                 width: itemWidth,
+                height: vertical ? itemExtent : null,
                 alignment: CapsuleNavBar.indicatorAlignment(
                   activeIndex,
                   destinations.length,
                 ),
               ),
-              Row(
+              Flex(
+                direction: vertical ? Axis.vertical : Axis.horizontal,
                 spacing: theme.itemSpacing,
                 children: [
                   for (var i = 0; i < destinations.length; i++)
@@ -662,6 +729,7 @@ class _Indicator extends StatelessWidget {
     required this.curve,
     required this.width,
     required this.alignment,
+    this.height,
   });
 
   final CapsuleNavBarTheme theme;
@@ -669,6 +737,9 @@ class _Indicator extends StatelessWidget {
   final Curve curve;
   final double width;
   final double alignment;
+
+  /// Set in rail mode, where the pill slides along the vertical axis.
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -681,11 +752,13 @@ class _Indicator extends StatelessWidget {
         child: AnimatedAlign(
           duration: animate ? duration : Duration.zero,
           curve: curve,
-          alignment: AlignmentDirectional(alignment, 0),
+          alignment: height == null
+              ? AlignmentDirectional(alignment, 0)
+              : Alignment(0, alignment),
           child: SizedBox(
             key: CapsuleNavBar.indicatorKey,
             width: width,
-            height: double.infinity,
+            height: height ?? double.infinity,
             child: DecoratedBox(
               decoration: ShapeDecoration(
                 color: theme.indicatorColor,
@@ -739,6 +812,20 @@ class _DestinationTile extends StatefulWidget {
   final Curve curve;
   final VoidCallback onTap;
 
+  /// Whether [other] would draw the same. The tap closure is left out: it is
+  /// rebuilt with every bar build but always reaches the same handler.
+  bool sameLook(_DestinationTile other) =>
+      other.destination == destination &&
+      other.index == index &&
+      other.count == count &&
+      other.theme == theme &&
+      other.textTheme == textTheme &&
+      other.selected == selected &&
+      other.activeLabelOnly == activeLabelOnly &&
+      other.expanded == expanded &&
+      other.duration == duration &&
+      other.curve == curve;
+
   @override
   State<_DestinationTile> createState() => _DestinationTileState();
 }
@@ -755,10 +842,39 @@ class _DestinationTileState extends State<_DestinationTile> {
     widget.onTap();
   }
 
+  /// Opens the destination's long-press menu beside the tile.
+  Future<void> _openMenu() async {
+    final box = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
+    final chosen = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(topLeft, bottomRight),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final item in widget.destination.menuItems)
+          PopupMenuItem<VoidCallback>(
+            value: item.onSelected,
+            child: Text(item.label),
+          ),
+      ],
+    );
+    chosen?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
+    CapsuleNavBar.debugOnTileBuild?.call(widget.index);
     final destination = widget.destination;
     final theme = widget.theme;
+    final hasMenu = destination.menuItems.isNotEmpty;
     final selected = widget.selected;
     final enabled = destination.enabled;
     final base0 = theme.colorFor(selected: selected);
@@ -797,8 +913,8 @@ class _DestinationTileState extends State<_DestinationTile> {
             size: iconSize,
             color: color,
           );
-    if (destination.showBadge) {
-      final badgeLabel = destination.badgeLabel;
+    if (destination.hasBadge) {
+      final badgeLabel = destination.effectiveBadgeLabel;
       icon = Badge(
         label: badgeLabel == null ? null : Text(badgeLabel),
         child: icon,
@@ -877,7 +993,7 @@ class _DestinationTileState extends State<_DestinationTile> {
       ),
     );
 
-    if (destination.tooltip != null) {
+    if (destination.tooltip != null && !hasMenu) {
       content = Tooltip(message: destination.tooltip!, child: content);
     }
 
@@ -899,7 +1015,7 @@ class _DestinationTileState extends State<_DestinationTile> {
       focused: _focused,
       label: destination.semanticLabel ?? destination.label,
       hint: position,
-      value: destination.showBadge ? destination.badgeLabel : null,
+      value: destination.hasBadge ? destination.effectiveBadgeLabel : null,
       excludeSemantics: true,
       enabled: enabled ? null : false,
       onTap: enabled ? _activate : null,
@@ -912,6 +1028,7 @@ class _DestinationTileState extends State<_DestinationTile> {
           // traversal order and answers Enter and Space, which a bare
           // GestureDetector never did.
           onTap: enabled ? _activate : null,
+          onLongPress: enabled && hasMenu ? _openMenu : null,
           onFocusChange: (focused) => setState(() => _focused = focused),
           customBorder: theme.resolvedIndicatorShape,
           overlayColor: WidgetStateProperty.resolveWith(
