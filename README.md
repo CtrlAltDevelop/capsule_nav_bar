@@ -75,7 +75,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.7.0 <2.0.0"
+  capsule_nav_bar: ">=1.6.0 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
