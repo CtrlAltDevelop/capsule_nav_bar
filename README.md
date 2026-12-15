@@ -1,12 +1,12 @@
 # capsule_nav_bar
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/capsule_nav_bar/)** — the example app, running in your browser.
+**[Try the live demo →](https://ctrlaltdev.me/capsule_nav_bar/)** — the example app, running in your browser.
 
 [![pub package](https://img.shields.io/pub/v/capsule_nav_bar.svg)](https://pub.dev/packages/capsule_nav_bar)
 [![pub points](https://img.shields.io/pub/points/capsule_nav_bar)](https://pub.dev/packages/capsule_nav_bar/score)
 [![CI](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/blob/main/LICENSE)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/capsule_nav_bar/)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/capsule_nav_bar/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2.svg?logo=dart)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B.svg?logo=flutter)](https://flutter.dev)
 [![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/capsule_nav_bar.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/commits)
