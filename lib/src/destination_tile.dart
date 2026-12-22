@@ -27,6 +27,7 @@ class _DestinationTile extends StatefulWidget {
     required this.iconBuilder,
     required this.duration,
     required this.curve,
+    required this.opensMenuOnTap,
     required this.onTap,
     required this.onDoubleTap,
   });
@@ -43,6 +44,9 @@ class _DestinationTile extends StatefulWidget {
   final NavBarIconBuilder? iconBuilder;
   final Duration duration;
   final Curve curve;
+
+  /// Set on the overflow tile, which opens its menu instead of selecting.
+  final bool opensMenuOnTap;
   final VoidCallback onTap;
 
   /// Set on the selected destination only.
@@ -65,7 +69,8 @@ class _DestinationTile extends StatefulWidget {
       iconBuilder == null &&
       other.iconBuilder == null &&
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
-      other.curve == curve;
+      other.curve == curve &&
+      other.opensMenuOnTap == opensMenuOnTap;
 
   @override
   State<_DestinationTile> createState() => _DestinationTileState();
@@ -80,7 +85,11 @@ class _DestinationTileState extends State<_DestinationTile> {
   /// pointer, the keyboard and an assistive tap alike.
   void _activate() {
     Feedback.forTap(context);
-    widget.onTap();
+    if (widget.opensMenuOnTap) {
+      _openMenu();
+    } else {
+      widget.onTap();
+    }
   }
 
   /// Opens the destination's long-press menu beside the tile.
@@ -103,6 +112,7 @@ class _DestinationTileState extends State<_DestinationTile> {
         for (final item in widget.destination.menuItems)
           PopupMenuItem<VoidCallback>(
             value: item.onSelected,
+            enabled: item.enabled,
             child: Text(item.label),
           ),
       ],

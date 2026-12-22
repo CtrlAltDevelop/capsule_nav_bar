@@ -267,6 +267,13 @@ The knobs, in short:
 | **Glass** | `glass`, `glassBlur` |
 | **Metrics** | `height`, `itemWidth`, `iconSize`, `iconLabelSpacing`, `barPadding`, `itemPadding`, `margin`, `scrimHeight` |
 
+### Centre action and overflow
+
+`centerAction` docks a button of your own in the middle of the destinations; it
+takes no index. `maxVisibleDestinations` caps the slots: the last one becomes
+`moreDestination`, which opens a menu of the rest. `activeIndex` and
+`onDestinationSelected` keep indexing the full `destinations` list.
+
 ### Indicator and badges
 
 `indicatorStyle` draws the selection as a `pill` (the default), an `underline`

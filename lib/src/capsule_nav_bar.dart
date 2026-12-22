@@ -103,7 +103,17 @@ class CapsuleNavBar extends StatefulWidget {
     this.semanticLabel,
     this.indicatorStyle,
     this.indicatorGradient,
-  }) : assert(destinations.length > 0, 'destinations must not be empty');
+    this.centerAction,
+    this.maxVisibleDestinations,
+    this.moreDestination = const NavBarDestination(
+      label: 'More',
+      lineIcon: Icons.more_horiz,
+    ),
+  }) : assert(destinations.length > 0, 'destinations must not be empty'),
+       assert(
+         maxVisibleDestinations == null || maxVisibleDestinations >= 2,
+         'maxVisibleDestinations must be at least 2',
+       );
 
   /// The destinations, laid out in order across the bar. Must not be empty.
   final List<NavBarDestination> destinations;
@@ -273,6 +283,20 @@ class CapsuleNavBar extends StatefulWidget {
   /// [indicatorColor].
   final Gradient? indicatorGradient;
 
+  /// A button of the host's own, docked in a slot of its own in the middle of
+  /// the destinations. It is not a destination: it takes no index and the
+  /// indicator never stops on it. With one set, the bar drops its tab-bar
+  /// semantics role, which admits tabs only.
+  final Widget? centerAction;
+
+  /// The most slots the destinations may take. With more destinations than
+  /// this, the last slot is [moreDestination], which opens a menu of the rest.
+  /// Indices stay those of [destinations].
+  final int? maxVisibleDestinations;
+
+  /// How the overflow slot looks.
+  final NavBarDestination moreDestination;
+
   /// Screen-reader label for the bar as a whole.
   final String? semanticLabel;
 
@@ -358,8 +382,47 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     return _tiles[fresh.index] = fresh;
   }
 
+  /// The slot of the overflow menu, or null when every destination fits.
+  int? get _moreSlot {
+    final max = widget.maxVisibleDestinations;
+    return max != null && widget.destinations.length > max ? max - 1 : null;
+  }
+
+  int _slotOf(int index) => math.min(index, _moreSlot ?? index);
+
+  /// The destinations as drawn: the overflow ones folded into one.
+  List<NavBarDestination> _visible(int activeIndex) {
+    final more = _moreSlot;
+    if (more == null) return widget.destinations;
+    final hidden = widget.destinations.sublist(more);
+    final base = widget.moreDestination;
+    return [
+      ...widget.destinations.take(more),
+      NavBarDestination(
+        label: base.label,
+        lineIcon: base.lineIcon,
+        fillIcon: base.fillIcon,
+        semanticLabel: base.semanticLabel,
+        tooltip: base.tooltip,
+        showBadge: base.showBadge || hidden.any((d) => d.hasBadge),
+        badgeLabel: base.badgeLabel,
+        accentColor: activeIndex >= more
+            ? widget.destinations[activeIndex].accentColor
+            : base.accentColor,
+        menuItems: [
+          for (var i = more; i < widget.destinations.length; i++)
+            NavBarMenuItem(
+              label: widget.destinations[i].label,
+              enabled: widget.destinations[i].enabled,
+              onSelected: () => _handleTap(i),
+            ),
+        ],
+      ),
+    ];
+  }
+
   void _moveTo(int index) {
-    _steps = math.max(1, (index - _activeIndex).abs());
+    _steps = math.max(1, (_slotOf(index) - _slotOf(_activeIndex)).abs());
     _activeIndex = index;
   }
 
@@ -385,6 +448,8 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   /// Highlights the tap before reporting it, so the bar answers the touch even
   /// while the host is still switching route.
   void _handleTap(int index) {
+    // A menu can outlive the destinations it listed.
+    if (!mounted || !_isValid(index)) return;
     if (index != _activeIndex) {
       if (widget.hapticFeedback) HapticFeedback.selectionClick();
       setState(() => _moveTo(index));
@@ -467,7 +532,10 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     final height = theme.heightFor(MediaQuery.textScalerOf(context));
 
     return Semantics(
-      role: SemanticsRole.tabBar,
+      // A tab bar may hold tabs only, which a centre action is not.
+      role: widget.centerAction == null
+          ? SemanticsRole.tabBar
+          : SemanticsRole.none,
       label: widget.semanticLabel,
       container: true,
       explicitChildNodes: true,
@@ -475,7 +543,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         builder: (context, constraints) {
           // The bar sizes itself to its destinations, and gives up width only
           // when what it is offered cannot hold them.
-          final count = widget.destinations.length;
+          final destinations = _visible(activeIndex);
+          final count =
+              destinations.length + (widget.centerAction == null ? 0 : 1);
           final itemExtent = height - barPadding.vertical;
           final wanted = vertical
               ? theme.itemWidth + barPadding.horizontal
@@ -506,8 +576,10 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                   heightFactor: 1,
                   child: _Bar(
                     theme: theme,
-                    destinations: widget.destinations,
-                    activeIndex: activeIndex,
+                    destinations: destinations,
+                    activeIndex: _slotOf(activeIndex),
+                    moreSlot: _moreSlot,
+                    centerAction: widget.centerAction,
                     activeLabelOnly: theme.activeLabelOnly,
                     vertical: vertical,
                     showLabels: widget.showLabels,
@@ -573,6 +645,8 @@ class _Bar extends StatelessWidget {
     required this.theme,
     required this.destinations,
     required this.activeIndex,
+    required this.moreSlot,
+    required this.centerAction,
     required this.activeLabelOnly,
     required this.expanded,
     required this.vertical,
@@ -591,6 +665,8 @@ class _Bar extends StatelessWidget {
   final CapsuleNavBarTheme theme;
   final List<NavBarDestination> destinations;
   final int activeIndex;
+  final int? moreSlot;
+  final Widget? centerAction;
   final bool activeLabelOnly;
   final bool expanded;
   final bool vertical;
@@ -628,8 +704,10 @@ class _Bar extends StatelessWidget {
               iconBuilder: iconBuilder,
               duration: duration,
               curve: curve,
+              opensMenuOnTap: i == moreSlot,
               onTap: () => onTap(i),
-              onDoubleTap: i == activeIndex && onDoubleTap != null
+              onDoubleTap:
+                  i == activeIndex && i != moreSlot && onDoubleTap != null
                   ? () => onDoubleTap!(i)
                   : null,
             ),
@@ -639,7 +717,15 @@ class _Bar extends StatelessWidget {
           // fixed width, or a number of shares — so its label has room:
           // "Social Trade" would not fit a plain equal share. Everything slides
           // together.
-          final count = destinations.length;
+          // The centre action takes a slot of its own, which the destinations
+          // and the indicator step over.
+          final action = centerAction == null
+              ? null
+              : Center(child: centerAction);
+          final split = destinations.length ~/ 2;
+          int slotOf(int i) => action != null && i >= split ? i + 1 : i;
+          final count = destinations.length + (action == null ? 0 : 1);
+          final activeSlot = slotOf(activeIndex);
           // Gaps that would leave the destinations no room are dropped.
           final gap =
               !vertical &&
@@ -676,14 +762,14 @@ class _Bar extends StatelessWidget {
               bottom: 0,
               child: child,
             );
-            double startOf(int i) => i <= activeIndex
-                ? i * (unit + gap)
-                : (i - 1) * (unit + gap) + active + gap;
+            double startOf(int slot) => slot <= activeSlot
+                ? slot * (unit + gap)
+                : (slot - 1) * (unit + gap) + active + gap;
             return Stack(
               children: [
                 slot(
                   key: CapsuleNavBar.indicatorKey,
-                  start: activeIndex * (unit + gap),
+                  start: activeSlot * (unit + gap),
                   width: active,
                   child: RepaintBoundary(
                     child: _IndicatorFill(theme: theme, accent: accent),
@@ -691,10 +777,12 @@ class _Bar extends StatelessWidget {
                 ),
                 for (var i = 0; i < destinations.length; i++)
                   slot(
-                    start: startOf(i),
+                    start: startOf(slotOf(i)),
                     width: i == activeIndex ? active : unit,
                     child: tile(i),
                   ),
+                if (action != null)
+                  slot(start: startOf(split), width: unit, child: action),
               ],
             );
           }
@@ -711,17 +799,16 @@ class _Bar extends StatelessWidget {
                 curve: curve,
                 width: itemWidth,
                 height: vertical ? itemExtent : null,
-                alignment: CapsuleNavBar.indicatorAlignment(
-                  activeIndex,
-                  destinations.length,
-                ),
+                alignment: CapsuleNavBar.indicatorAlignment(activeSlot, count),
               ),
               Flex(
                 direction: vertical ? Axis.vertical : Axis.horizontal,
                 spacing: gap,
                 children: [
-                  for (var i = 0; i < destinations.length; i++)
+                  for (var i = 0; i < destinations.length; i++) ...[
+                    if (action != null && i == split) Expanded(child: action),
                     Expanded(child: tile(i)),
+                  ],
                 ],
               ),
             ],

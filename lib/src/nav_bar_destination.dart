@@ -130,7 +130,11 @@ class NavBarDestination {
 @immutable
 class NavBarMenuItem {
   /// Creates an entry labelled [label] that runs [onSelected] when chosen.
-  const NavBarMenuItem({required this.label, required this.onSelected});
+  const NavBarMenuItem({
+    required this.label,
+    required this.onSelected,
+    this.enabled = true,
+  });
 
   /// The entry's text.
   final String label;
@@ -138,14 +142,18 @@ class NavBarMenuItem {
   /// Called when the entry is chosen.
   final VoidCallback onSelected;
 
+  /// Whether the entry can be chosen.
+  final bool enabled;
+
   @override
   bool operator ==(Object other) =>
       other is NavBarMenuItem &&
       other.label == label &&
-      other.onSelected == onSelected;
+      other.onSelected == onSelected &&
+      other.enabled == enabled;
 
   @override
-  int get hashCode => Object.hash(label, onSelected);
+  int get hashCode => Object.hash(label, onSelected, enabled);
 }
 
 /// Builds a destination's icon in place of the plain `Icon`, for animated or

@@ -143,4 +143,72 @@ void main() {
       Colors.grey,
     );
   });
+
+  for (final axis in Axis.values) {
+    for (final uneven in [false, true]) {
+      testWidgets('centerAction docks in the middle ($axis uneven $uneven)', (
+        tester,
+      ) async {
+        var pressed = 0;
+        final selected = <int>[];
+        await tester.pumpWidget(
+          _host(
+            CapsuleNavBar(
+              destinations: _items,
+              activeIndex: 0,
+              axis: axis,
+              activeLabelOnly: uneven,
+              onDestinationSelected: selected.add,
+              centerAction: IconButton(
+                onPressed: () => pressed++,
+                icon: const Icon(Icons.add),
+              ),
+            ),
+          ),
+        );
+        double along(Finder f) => axis == Axis.horizontal
+            ? tester.getCenter(f).dx
+            : tester.getCenter(f).dy;
+        final add = along(find.byIcon(Icons.add));
+        expect(add, greaterThan(along(find.byIcon(Icons.search))));
+        expect(add, lessThan(along(find.byIcon(Icons.person))));
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.tap(find.byIcon(Icons.person));
+        await tester.pumpAndSettle();
+        expect(pressed, 1);
+        expect(selected, [2]);
+        expect(
+          along(_indicator),
+          closeTo(along(find.widgetWithIcon(InkWell, Icons.person)), 1),
+        );
+      });
+    }
+  }
+
+  testWidgets('maxVisibleDestinations folds the rest into More', (
+    tester,
+  ) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      _host(
+        CapsuleNavBar(
+          destinations: _items,
+          activeIndex: 0,
+          maxVisibleDestinations: 3,
+          onDestinationSelected: selected.add,
+        ),
+      ),
+    );
+    expect(find.text('C'), findsNothing);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(selected, isEmpty);
+    await tester.tap(find.text('D'));
+    await tester.pumpAndSettle();
+    expect(selected, [3]);
+    expect(
+      tester.getCenter(_indicator).dx,
+      closeTo(tester.getCenter(find.text('More')).dx, 1),
+    );
+  });
 }
