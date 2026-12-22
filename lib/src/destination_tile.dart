@@ -49,7 +49,8 @@ class _DestinationTile extends StatefulWidget {
   final VoidCallback? onDoubleTap;
 
   /// Whether [other] would draw the same. The tap closure is left out: it is
-  /// rebuilt with every bar build but always reaches the same handler.
+  /// rebuilt with every bar build but always reaches the same handler. So is
+  /// [duration]: every change that animates a tile replaces it anyway.
   bool sameLook(_DestinationTile other) =>
       other.destination == destination &&
       other.index == index &&
@@ -64,7 +65,6 @@ class _DestinationTile extends StatefulWidget {
       iconBuilder == null &&
       other.iconBuilder == null &&
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
-      other.duration == duration &&
       other.curve == curve;
 
   @override

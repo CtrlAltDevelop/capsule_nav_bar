@@ -386,6 +386,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   // Reads the callback at call time: a cached tile must not keep a stale one.
   void _handleDoubleTap(int index) => widget.onSelectedDoubleTap?.call(index);
 
+  // One deep comparison per build here lets every tile compare by identity.
+  CapsuleNavBarTheme? _lastTheme;
+
   /// The theme, with this widget's per-instance overrides applied.
   CapsuleNavBarTheme _theme(BuildContext context) =>
       CapsuleNavBarTheme.of(context).copyWith(
@@ -425,7 +428,8 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = _theme(context);
+    final fresh = _theme(context);
+    final theme = fresh == _lastTheme ? _lastTheme! : (_lastTheme = fresh);
     final direction = Directionality.of(context);
     final barPadding = theme.barPadding.resolve(direction);
     final scrimColor = theme.scrimColor;
