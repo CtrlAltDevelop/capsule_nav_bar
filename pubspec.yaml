@@ -2,10 +2,10 @@ name: capsule_nav_bar
 description: >-
   A bottom navigation bar that floats over the content as a rounded capsule,
   its selection marked by a pill sliding between destinations.
-version: 1.6.0
-homepage: https://github.com/CtrlAltDevelop/capsule_nav_bar
+version: 1.7.0
+homepage: https://ctrlaltdev.me/capsule_nav_bar/
 repository: https://github.com/CtrlAltDevelop/capsule_nav_bar
-documentation: https://ctrlaltdevelop.github.io/capsule_nav_bar/
+documentation: https://ctrlaltdev.me/capsule_nav_bar/
 issue_tracker: https://github.com/CtrlAltDevelop/capsule_nav_bar/issues
 
 topics:

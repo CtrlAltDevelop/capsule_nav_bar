@@ -1,15 +1,20 @@
 # capsule_nav_bar
 
-**[Try the live demo →](https://ctrlaltdevelop.github.io/capsule_nav_bar/)** — the example app, running in your browser.
+<p align="center">
+  <a href="https://ctrlaltdev.me/capsule_nav_bar/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=flutter&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
 
 [![pub package](https://img.shields.io/pub/v/capsule_nav_bar.svg)](https://pub.dev/packages/capsule_nav_bar)
 [![pub points](https://img.shields.io/pub/points/capsule_nav_bar)](https://pub.dev/packages/capsule_nav_bar/score)
-[![CI](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/capsule_nav_bar)](https://pub.dev/packages/capsule_nav_bar/score)
+[![CI](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/capsule_nav_bar/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/blob/main/LICENSE)
-[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdevelop.github.io/capsule_nav_bar/)
-[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2.svg?logo=dart)](https://dart.dev)
-[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B.svg?logo=flutter)](https://flutter.dev)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/capsule_nav_bar.svg)](https://github.com/CtrlAltDevelop/capsule_nav_bar/commits)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/capsule_nav_bar/)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/capsule_nav_bar/main)](https://github.com/CtrlAltDevelop/capsule_nav_bar/commits/main)
 
 A bottom navigation bar that **floats over the content** as a rounded capsule,
 its selection marked by a **pill that slides** between destinations. Each
@@ -75,7 +80,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.6.0 <2.0.0"
+  capsule_nav_bar: ">=1.7.0 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
@@ -261,6 +266,29 @@ The knobs, in short:
 | **Shape** | `barRadius`, `indicatorRadius`, `barShape`, `indicatorShape`, `smoothCorners`, `barShadows` |
 | **Glass** | `glass`, `glassBlur` |
 | **Metrics** | `height`, `itemWidth`, `iconSize`, `iconLabelSpacing`, `barPadding`, `itemPadding`, `margin`, `scrimHeight` |
+
+### Centre action and overflow
+
+`centerAction` docks a button of your own in the middle of the destinations; it
+takes no index. `maxVisibleDestinations` caps the slots: the last one becomes
+`moreDestination`, which opens a menu of the rest. `activeIndex` and
+`onDestinationSelected` keep indexing the full `destinations` list.
+
+### Gestures, keys and scrolling
+
+- `dragToSelect` slides the indicator under a finger dragged along the bar.
+- `arrowKeyNavigation` lets the arrow keys, Home and End change the selection
+  while a destination has focus.
+- `hideOnScrollController` takes your page's `ScrollController`: the bar slides
+  away while scrolling down and returns on scrolling up.
+
+### Indicator and badges
+
+`indicatorStyle` draws the selection as a `pill` (the default), an `underline`
+or a `dot`. `indicatorGradient` and `indicatorShadows` fill and lift it.
+`animateBadges` scales badges in and out, and between counts.
+`badgeColor`, `badgeTextColor` and `badgeTextStyle` restyle the badges, and a
+destination's `accentColor` colours it (and an underline or dot) while selected.
 
 ### Corners
 

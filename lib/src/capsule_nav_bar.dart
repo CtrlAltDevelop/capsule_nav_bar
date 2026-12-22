@@ -2,11 +2,14 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'capsule_nav_bar_theme.dart';
 import 'nav_bar_destination.dart';
+
+part 'destination_tile.dart';
 
 /// The default duration of the indicator slide.
 const Duration kCapsuleNavBarDuration = Duration(milliseconds: 300);
@@ -99,7 +102,23 @@ class CapsuleNavBar extends StatefulWidget {
     this.scrimColor,
     this.useSafeArea,
     this.semanticLabel,
-  }) : assert(destinations.length > 0, 'destinations must not be empty');
+    this.indicatorStyle,
+    this.indicatorGradient,
+    this.centerAction,
+    this.dragToSelect = false,
+    this.arrowKeyNavigation = false,
+    this.hideOnScrollController,
+    this.animateBadges = false,
+    this.maxVisibleDestinations,
+    this.moreDestination = const NavBarDestination(
+      label: 'More',
+      lineIcon: Icons.more_horiz,
+    ),
+  }) : assert(destinations.length > 0, 'destinations must not be empty'),
+       assert(
+         maxVisibleDestinations == null || maxVisibleDestinations >= 2,
+         'maxVisibleDestinations must be at least 2',
+       );
 
   /// The destinations, laid out in order across the bar. Must not be empty.
   final List<NavBarDestination> destinations;
@@ -262,6 +281,44 @@ class CapsuleNavBar extends StatefulWidget {
   /// of the system inset at the bottom of the screen.
   final bool? useSafeArea;
 
+  /// Overrides [CapsuleNavBarTheme.indicatorStyle].
+  final NavBarIndicatorStyle? indicatorStyle;
+
+  /// Overrides [CapsuleNavBarTheme.indicatorGradient], and with it
+  /// [indicatorColor].
+  final Gradient? indicatorGradient;
+
+  /// A button of the host's own, docked in a slot of its own in the middle of
+  /// the destinations. It is not a destination: it takes no index and the
+  /// indicator never stops on it. With one set, the bar drops its tab-bar
+  /// semantics role, which admits tabs only.
+  final Widget? centerAction;
+
+  /// Whether dragging along the bar slides the indicator under the finger.
+  /// [onDestinationSelected] is called once, when the finger lifts.
+  final bool dragToSelect;
+
+  /// Whether the arrow keys, Home and End select a neighbouring destination
+  /// while one has focus: left and right on a bar, up and down on a rail.
+  final bool arrowKeyNavigation;
+
+  /// The controller of the page's scroll view. The bar slides out of the way
+  /// while the user scrolls towards the end, and back when they scroll the
+  /// other way or the selection changes. Ignored by a vertical rail.
+  final ScrollController? hideOnScrollController;
+
+  /// Whether a badge scales in as it appears and out as it goes, and a new
+  /// count scales in over the old one.
+  final bool animateBadges;
+
+  /// The most slots the destinations may take. With more destinations than
+  /// this, the last slot is [moreDestination], which opens a menu of the rest.
+  /// Indices stay those of [destinations].
+  final int? maxVisibleDestinations;
+
+  /// How the overflow slot looks.
+  final NavBarDestination moreDestination;
+
   /// Screen-reader label for the bar as a whole.
   final String? semanticLabel;
 
@@ -341,20 +398,166 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   // rebuilds the two tiles involved, not all of them.
   final _tiles = <int, _DestinationTile>{};
 
+  bool _hidden = false;
+  int? _dragFrom;
+  final _focusNodes = <int, FocusNode>{};
+
+  FocusNode _focusNode(int slot) =>
+      _focusNodes.putIfAbsent(slot, FocusNode.new);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.hideOnScrollController?.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    widget.hideOnScrollController?.removeListener(_onScroll);
+    for (final node in _focusNodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onScroll() {
+    for (final position in widget.hideOnScrollController!.positions) {
+      final direction = position.userScrollDirection;
+      final atStart = position.pixels <= position.minScrollExtent;
+      final hidden = atStart
+          ? false
+          : switch (direction) {
+              ScrollDirection.reverse => true,
+              ScrollDirection.forward => false,
+              ScrollDirection.idle => _hidden,
+            };
+      if (hidden != _hidden) setState(() => _hidden = hidden);
+    }
+  }
+
+  void _dragTo(int slot) {
+    if (slot == _moreSlot || !widget.destinations[slot].enabled) return;
+    _dragFrom ??= _activeIndex;
+    if (slot == _activeIndex) return;
+    if (widget.hapticFeedback) HapticFeedback.selectionClick();
+    setState(() => _moveTo(slot));
+  }
+
+  void _endDrag() {
+    final from = _dragFrom;
+    _dragFrom = null;
+    if (from != null && from != _activeIndex && _isValid(_activeIndex)) {
+      widget.onDestinationSelected(_activeIndex);
+    }
+  }
+
+  void _cancelDrag() {
+    final from = _dragFrom;
+    _dragFrom = null;
+    if (from != null && _isValid(from)) setState(() => _moveTo(from));
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final destinations = _visible(_activeIndex);
+    final from = _focusNodes.entries
+        .where((e) => e.key < destinations.length && e.value.hasFocus)
+        .firstOrNull
+        ?.key;
+    if (from == null) return KeyEventResult.ignored;
+    final vertical = widget.axis == Axis.vertical;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final back = vertical
+        ? LogicalKeyboardKey.arrowUp
+        : rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    final forward = vertical
+        ? LogicalKeyboardKey.arrowDown
+        : rtl
+        ? LogicalKeyboardKey.arrowLeft
+        : LogicalKeyboardKey.arrowRight;
+    final enabled = [
+      for (var i = 0; i < destinations.length; i++)
+        if (destinations[i].enabled) i,
+    ];
+    final at = enabled.indexOf(from);
+    final key = event.logicalKey;
+    final int to;
+    if (key == LogicalKeyboardKey.home) {
+      to = enabled.first;
+    } else if (key == LogicalKeyboardKey.end) {
+      to = enabled.last;
+    } else if (key == back || key == forward) {
+      to = enabled[(at + (key == back ? -1 : 1)) % enabled.length];
+    } else {
+      return KeyEventResult.ignored;
+    }
+    _focusNode(to).requestFocus();
+    // The overflow slot takes focus, but is not a destination to select.
+    if (to != _moreSlot) _handleTap(to);
+    return KeyEventResult.handled;
+  }
+
   _DestinationTile _cached(_DestinationTile fresh) {
     final old = _tiles[fresh.index];
     if (old != null && old.sameLook(fresh)) return old;
     return _tiles[fresh.index] = fresh;
   }
 
+  /// The slot of the overflow menu, or null when every destination fits.
+  int? get _moreSlot {
+    final max = widget.maxVisibleDestinations;
+    return max != null && widget.destinations.length > max ? max - 1 : null;
+  }
+
+  int _slotOf(int index) => math.min(index, _moreSlot ?? index);
+
+  /// The destinations as drawn: the overflow ones folded into one.
+  List<NavBarDestination> _visible(int activeIndex) {
+    final more = _moreSlot;
+    if (more == null) return widget.destinations;
+    final hidden = widget.destinations.sublist(more);
+    final base = widget.moreDestination;
+    return [
+      ...widget.destinations.take(more),
+      NavBarDestination(
+        label: base.label,
+        lineIcon: base.lineIcon,
+        fillIcon: base.fillIcon,
+        semanticLabel: base.semanticLabel,
+        tooltip: base.tooltip,
+        showBadge: base.showBadge || hidden.any((d) => d.hasBadge),
+        badgeLabel: base.badgeLabel,
+        accentColor: activeIndex >= more
+            ? widget.destinations[activeIndex].accentColor
+            : base.accentColor,
+        menuItems: [
+          for (var i = more; i < widget.destinations.length; i++)
+            NavBarMenuItem(
+              label: widget.destinations[i].label,
+              enabled: widget.destinations[i].enabled,
+              onSelected: () => _handleTap(i),
+            ),
+        ],
+      ),
+    ];
+  }
+
   void _moveTo(int index) {
-    _steps = math.max(1, (index - _activeIndex).abs());
+    _steps = math.max(1, (_slotOf(index) - _slotOf(_activeIndex)).abs());
     _activeIndex = index;
+    _hidden = false;
   }
 
   @override
   void didUpdateWidget(CapsuleNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.hideOnScrollController != oldWidget.hideOnScrollController) {
+      oldWidget.hideOnScrollController?.removeListener(_onScroll);
+      widget.hideOnScrollController?.addListener(_onScroll);
+      _hidden = false;
+    }
     // Only a change by the host moves the highlight: an unrelated rebuild
     // mid-navigation carries the old index and must not snap a tap back. An
     // out-of-range index — the `-1` reported while a router sits between
@@ -363,6 +566,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         _isValid(widget.activeIndex) &&
         widget.activeIndex != _activeIndex) {
       setState(() => _moveTo(widget.activeIndex));
+    } else if (!_isValid(_activeIndex) && _isValid(widget.activeIndex)) {
+      // The destinations shrank past the highlight.
+      _moveTo(widget.activeIndex);
     }
   }
 
@@ -371,12 +577,20 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   /// Highlights the tap before reporting it, so the bar answers the touch even
   /// while the host is still switching route.
   void _handleTap(int index) {
+    // A menu can outlive the destinations it listed.
+    if (!mounted || !_isValid(index)) return;
     if (index != _activeIndex) {
       if (widget.hapticFeedback) HapticFeedback.selectionClick();
       setState(() => _moveTo(index));
     }
     widget.onDestinationSelected(index);
   }
+
+  // Reads the callback at call time: a cached tile must not keep a stale one.
+  void _handleDoubleTap(int index) => widget.onSelectedDoubleTap?.call(index);
+
+  // One deep comparison per build here lets every tile compare by identity.
+  CapsuleNavBarTheme? _lastTheme;
 
   /// The theme, with this widget's per-instance overrides applied.
   CapsuleNavBarTheme _theme(BuildContext context) =>
@@ -413,11 +627,17 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         unselectedItemColor: widget.unselectedItemColor,
         scrimColor: widget.scrimColor,
         useSafeArea: widget.useSafeArea,
+        indicatorStyle: widget.indicatorStyle,
+        indicatorGradient: widget.indicatorGradient,
+        // As for the bar: a colour set here beats the theme's gradient.
+        clearIndicatorGradient:
+            widget.indicatorColor != null && widget.indicatorGradient == null,
       );
 
   @override
   Widget build(BuildContext context) {
-    final theme = _theme(context);
+    final fresh = _theme(context);
+    final theme = fresh == _lastTheme ? _lastTheme! : (_lastTheme = fresh);
     final direction = Directionality.of(context);
     final barPadding = theme.barPadding.resolve(direction);
     final scrimColor = theme.scrimColor;
@@ -440,8 +660,11 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     // Labels grow with the text scale, so the bar grows with them.
     final height = theme.heightFor(MediaQuery.textScalerOf(context));
 
-    return Semantics(
-      role: SemanticsRole.tabBar,
+    Widget bar = Semantics(
+      // A tab bar may hold tabs only, which a centre action is not.
+      role: widget.centerAction == null
+          ? SemanticsRole.tabBar
+          : SemanticsRole.none,
       label: widget.semanticLabel,
       container: true,
       explicitChildNodes: true,
@@ -449,7 +672,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         builder: (context, constraints) {
           // The bar sizes itself to its destinations, and gives up width only
           // when what it is offered cannot hold them.
-          final count = widget.destinations.length;
+          final destinations = _visible(activeIndex);
+          final count =
+              destinations.length + (widget.centerAction == null ? 0 : 1);
           final itemExtent = height - barPadding.vertical;
           final wanted = vertical
               ? theme.itemWidth + barPadding.horizontal
@@ -480,8 +705,15 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                   heightFactor: 1,
                   child: _Bar(
                     theme: theme,
-                    destinations: widget.destinations,
-                    activeIndex: activeIndex,
+                    destinations: destinations,
+                    activeIndex: _slotOf(activeIndex),
+                    moreSlot: _moreSlot,
+                    animateBadges: widget.animateBadges,
+                    focusNodeOf: widget.arrowKeyNavigation ? _focusNode : null,
+                    onDrag: widget.dragToSelect ? _dragTo : null,
+                    onDragEnd: _endDrag,
+                    onDragCancel: _cancelDrag,
+                    centerAction: widget.centerAction,
                     activeLabelOnly: theme.activeLabelOnly,
                     vertical: vertical,
                     showLabels: widget.showLabels,
@@ -492,7 +724,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                         (theme.activeLabelOnly ||
                             theme.activeItemWidth != null),
                     onTap: _handleTap,
-                    onDoubleTap: widget.onSelectedDoubleTap,
+                    onDoubleTap: widget.onSelectedDoubleTap == null
+                        ? null
+                        : _handleDoubleTap,
                     cache: _cached,
                     duration: duration,
                     curve: widget.curve,
@@ -506,6 +740,35 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         },
       ),
     );
+
+    if (widget.arrowKeyNavigation) {
+      bar = Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) => _onKey(event),
+        child: bar,
+      );
+    }
+    if (widget.hideOnScrollController != null && !vertical) {
+      bar = ExcludeFocus(
+        excluding: _hidden,
+        child: ExcludeSemantics(
+          excluding: _hidden,
+          child: IgnorePointer(
+            ignoring: _hidden,
+            child: AnimatedSlide(
+              offset: _hidden ? const Offset(0, 1) : Offset.zero,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : widget.duration,
+              curve: widget.curve,
+              child: bar,
+            ),
+          ),
+        ),
+      );
+    }
+    return bar;
   }
 }
 
@@ -545,6 +808,13 @@ class _Bar extends StatelessWidget {
     required this.theme,
     required this.destinations,
     required this.activeIndex,
+    required this.moreSlot,
+    required this.centerAction,
+    required this.animateBadges,
+    required this.focusNodeOf,
+    required this.onDrag,
+    required this.onDragEnd,
+    required this.onDragCancel,
     required this.activeLabelOnly,
     required this.expanded,
     required this.vertical,
@@ -563,6 +833,15 @@ class _Bar extends StatelessWidget {
   final CapsuleNavBarTheme theme;
   final List<NavBarDestination> destinations;
   final int activeIndex;
+  final int? moreSlot;
+  final Widget? centerAction;
+  final bool animateBadges;
+  final FocusNode Function(int)? focusNodeOf;
+
+  /// Set when the bar can be dragged along, with the slot under the finger.
+  final ValueChanged<int>? onDrag;
+  final VoidCallback onDragEnd;
+  final VoidCallback onDragCancel;
   final bool activeLabelOnly;
   final bool expanded;
   final bool vertical;
@@ -580,6 +859,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final accent = destinations[activeIndex].accentColor;
 
     final content = Padding(
       padding: theme.barPadding,
@@ -599,20 +879,71 @@ class _Bar extends StatelessWidget {
               iconBuilder: iconBuilder,
               duration: duration,
               curve: curve,
+              opensMenuOnTap: i == moreSlot,
+              focusNode: focusNodeOf?.call(i),
+              animateBadges: animateBadges,
               onTap: () => onTap(i),
-              onDoubleTap: i == activeIndex && onDoubleTap != null
+              onDoubleTap:
+                  i == activeIndex && i != moreSlot && onDoubleTap != null
                   ? () => onDoubleTap!(i)
                   : null,
             ),
           );
 
+          // Reports the last destination starting before the finger.
+          Widget draggable(double Function(int) startOf, Widget child) {
+            final drag = onDrag;
+            if (drag == null) return child;
+            void update(Offset at) {
+              final main = vertical
+                  ? at.dy
+                  : Directionality.of(context) == TextDirection.rtl
+                  ? constraints.maxWidth - at.dx
+                  : at.dx;
+              var hit = 0;
+              for (var i = 1; i < destinations.length; i++) {
+                if (startOf(i) <= main) hit = i;
+              }
+              drag(hit);
+            }
+
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onHorizontalDragUpdate: vertical
+                  ? null
+                  : (d) => update(d.localPosition),
+              onHorizontalDragEnd: vertical ? null : (_) => onDragEnd(),
+              onHorizontalDragCancel: vertical ? null : onDragCancel,
+              onVerticalDragUpdate: vertical
+                  ? (d) => update(d.localPosition)
+                  : null,
+              onVerticalDragEnd: vertical ? (_) => onDragEnd() : null,
+              onVerticalDragCancel: vertical ? onDragCancel : null,
+              child: child,
+            );
+          }
+
           // The selected destination takes more of the bar than the rest — a
           // fixed width, or a number of shares — so its label has room:
           // "Social Trade" would not fit a plain equal share. Everything slides
           // together.
+          // The centre action takes a slot of its own, which the destinations
+          // and the indicator step over.
+          final action = centerAction == null
+              ? null
+              : Center(child: centerAction);
+          final split = destinations.length ~/ 2;
+          int slotOf(int i) => action != null && i >= split ? i + 1 : i;
+          final count = destinations.length + (action == null ? 0 : 1);
+          final activeSlot = slotOf(activeIndex);
+          // Gaps that would leave the destinations no room are dropped.
+          final gap =
+              !vertical &&
+                  (count - 1) * theme.itemSpacing >= constraints.maxWidth
+              ? 0.0
+              : theme.itemSpacing;
           if (expanded) {
-            final count = destinations.length;
-            final gap = theme.itemSpacing;
             // What the gaps leave to share out between the destinations.
             final inner = math.max(
               0.0,
@@ -642,61 +973,66 @@ class _Bar extends StatelessWidget {
               bottom: 0,
               child: child,
             );
-            double startOf(int i) => i <= activeIndex
-                ? i * (unit + gap)
-                : (i - 1) * (unit + gap) + active + gap;
-            return Stack(
-              children: [
-                slot(
-                  key: CapsuleNavBar.indicatorKey,
-                  start: activeIndex * (unit + gap),
-                  width: active,
-                  child: RepaintBoundary(
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: theme.indicatorColor,
-                        shape: theme.resolvedIndicatorShape,
-                      ),
+            double startOf(int slot) => slot <= activeSlot
+                ? slot * (unit + gap)
+                : (slot - 1) * (unit + gap) + active + gap;
+            return draggable(
+              (i) => startOf(slotOf(i)),
+              Stack(
+                children: [
+                  slot(
+                    key: CapsuleNavBar.indicatorKey,
+                    start: activeSlot * (unit + gap),
+                    width: active,
+                    child: RepaintBoundary(
+                      child: _IndicatorFill(theme: theme, accent: accent),
                     ),
                   ),
-                ),
-                for (var i = 0; i < destinations.length; i++)
-                  slot(
-                    start: startOf(i),
-                    width: i == activeIndex ? active : unit,
-                    child: tile(i),
-                  ),
-              ],
+                  for (var i = 0; i < destinations.length; i++)
+                    slot(
+                      start: startOf(slotOf(i)),
+                      width: i == activeIndex ? active : unit,
+                      child: tile(i),
+                    ),
+                  if (action != null)
+                    slot(start: startOf(split), width: unit, child: action),
+                ],
+              ),
             );
           }
 
           final itemWidth = vertical
               ? constraints.maxWidth
-              : (constraints.maxWidth -
-                        (destinations.length - 1) * theme.itemSpacing) /
-                    destinations.length;
-          return Stack(
-            children: [
-              _Indicator(
-                theme: theme,
-                duration: duration,
-                curve: curve,
-                width: itemWidth,
-                height: vertical ? itemExtent : null,
-                alignment: CapsuleNavBar.indicatorAlignment(
-                  activeIndex,
-                  destinations.length,
+              : (constraints.maxWidth - (count - 1) * gap) / count;
+          final extent = (vertical ? itemExtent : itemWidth) + gap;
+          return draggable(
+            (i) => slotOf(i) * extent,
+            Stack(
+              children: [
+                _Indicator(
+                  theme: theme,
+                  accent: accent,
+                  duration: duration,
+                  curve: curve,
+                  width: itemWidth,
+                  height: vertical ? itemExtent : null,
+                  alignment: CapsuleNavBar.indicatorAlignment(
+                    activeSlot,
+                    count,
+                  ),
                 ),
-              ),
-              Flex(
-                direction: vertical ? Axis.vertical : Axis.horizontal,
-                spacing: theme.itemSpacing,
-                children: [
-                  for (var i = 0; i < destinations.length; i++)
-                    Expanded(child: tile(i)),
-                ],
-              ),
-            ],
+                Flex(
+                  direction: vertical ? Axis.vertical : Axis.horizontal,
+                  spacing: gap,
+                  children: [
+                    for (var i = 0; i < destinations.length; i++) ...[
+                      if (action != null && i == split) Expanded(child: action),
+                      Expanded(child: tile(i)),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -762,6 +1098,7 @@ class _Bar extends StatelessWidget {
 class _Indicator extends StatelessWidget {
   const _Indicator({
     required this.theme,
+    required this.accent,
     required this.duration,
     required this.curve,
     required this.width,
@@ -770,6 +1107,7 @@ class _Indicator extends StatelessWidget {
   });
 
   final CapsuleNavBarTheme theme;
+  final Color? accent;
   final Duration duration;
   final Curve curve;
   final double width;
@@ -796,12 +1134,7 @@ class _Indicator extends StatelessWidget {
             key: CapsuleNavBar.indicatorKey,
             width: width,
             height: height ?? double.infinity,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: theme.indicatorColor,
-                shape: theme.resolvedIndicatorShape,
-              ),
-            ),
+            child: _IndicatorFill(theme: theme, accent: accent),
           ),
         ),
       ),
@@ -809,286 +1142,50 @@ class _Indicator extends StatelessWidget {
   }
 }
 
-/// The opacity of a disabled destination, as in Material's own disabled state.
-const double _kDisabledAlpha = 0.38;
+/// What the indicator draws inside its slot, per [NavBarIndicatorStyle].
+class _IndicatorFill extends StatelessWidget {
+  const _IndicatorFill({required this.theme, required this.accent});
 
-/// The overlay opacity for a tile in the given interaction states, following
-/// Material's own pressed-over-hover-over-focused order.
-double _overlayAlpha(Set<WidgetState> states) {
-  if (states.contains(WidgetState.pressed)) return 0.12;
-  if (states.contains(WidgetState.hovered)) return 0.08;
-  if (states.contains(WidgetState.focused)) return 0.10;
-  return 0;
-}
+  static const double _underlineHeight = 3;
+  static const double _underlineWidthFactor = 0.4;
+  static const double _dotSize = 5;
 
-/// One tappable destination: its icon, its label, and its semantics.
-class _DestinationTile extends StatefulWidget {
-  const _DestinationTile({
-    required this.destination,
-    required this.index,
-    required this.count,
-    required this.theme,
-    required this.textTheme,
-    required this.selected,
-    required this.activeLabelOnly,
-    required this.expanded,
-    required this.showLabels,
-    required this.iconBuilder,
-    required this.duration,
-    required this.curve,
-    required this.onTap,
-    required this.onDoubleTap,
-  });
-
-  final NavBarDestination destination;
-  final int index;
-  final int count;
   final CapsuleNavBarTheme theme;
-  final TextTheme textTheme;
-  final bool selected;
-  final bool activeLabelOnly;
-  final bool expanded;
-  final bool showLabels;
-  final NavBarIconBuilder? iconBuilder;
-  final Duration duration;
-  final Curve curve;
-  final VoidCallback onTap;
 
-  /// Set on the selected destination only.
-  final VoidCallback? onDoubleTap;
-
-  /// Whether [other] would draw the same. The tap closure is left out: it is
-  /// rebuilt with every bar build but always reaches the same handler.
-  bool sameLook(_DestinationTile other) =>
-      other.destination == destination &&
-      other.index == index &&
-      other.count == count &&
-      other.theme == theme &&
-      other.textTheme == textTheme &&
-      other.selected == selected &&
-      other.activeLabelOnly == activeLabelOnly &&
-      other.expanded == expanded &&
-      other.showLabels == showLabels &&
-      other.iconBuilder == iconBuilder &&
-      (other.onDoubleTap == null) == (onDoubleTap == null) &&
-      other.duration == duration &&
-      other.curve == curve;
-
-  @override
-  State<_DestinationTile> createState() => _DestinationTileState();
-}
-
-class _DestinationTileState extends State<_DestinationTile> {
-  // The tile's own semantics exclude its children, so the focus state the
-  // InkWell reports would otherwise never reach a screen reader.
-  bool _focused = false;
-
-  /// Reports the tap, with the platform's own feedback — the one path for the
-  /// pointer, the keyboard and an assistive tap alike.
-  void _activate() {
-    Feedback.forTap(context);
-    widget.onTap();
-  }
-
-  /// Opens the destination's long-press menu beside the tile.
-  Future<void> _openMenu() async {
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final bottomRight = box.localToGlobal(
-      box.size.bottomRight(Offset.zero),
-      ancestor: overlay,
-    );
-    final chosen = await showMenu<VoidCallback>(
-      context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromPoints(topLeft, bottomRight),
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        for (final item in widget.destination.menuItems)
-          PopupMenuItem<VoidCallback>(
-            value: item.onSelected,
-            child: Text(item.label),
-          ),
-      ],
-    );
-    chosen?.call();
-  }
+  /// The selected destination's accent, which colours an underline or a dot.
+  /// A pill keeps the theme's fill, as the accent colours what sits on it.
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
-    CapsuleNavBar.debugOnTileBuild?.call(widget.index);
-    final destination = widget.destination;
-    final theme = widget.theme;
-    final hasMenu = destination.menuItems.isNotEmpty;
-    final selected = widget.selected;
-    final enabled = destination.enabled;
-    final base0 = theme.colorFor(selected: selected);
-    final color = enabled
-        ? base0
-        : base0.withValues(alpha: base0.a * _kDisabledAlpha);
-
-    // The pair is centred in the pill and the label is flexible, so a tall
-    // font or a large text scale eats into the label's own box instead of
-    // overflowing the bar.
-    // "Reduce motion" snaps the size and label change, as it does the pill.
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : widget.duration;
-    final showLabel =
-        widget.showLabels && (!widget.activeLabelOnly || selected);
-    final iconSize =
-        theme.iconSize *
-        (widget.activeLabelOnly
-            ? (selected ? theme.activeIconScale : theme.inactiveIconScale)
-            : (widget.expanded && selected ? theme.expandedIconScale : 1));
-    // The size only ever changes in the uneven layouts, so the equal one skips
-    // the animation widget altogether.
-    Widget glyph(BuildContext context, double size) =>
-        widget.iconBuilder?.call(context, destination, selected, color, size) ??
-        Icon(
-          destination.iconFor(selected: selected),
-          size: size,
-          color: color,
-        );
-    var icon = widget.expanded
-        ? TweenAnimationBuilder<double>(
-            tween: Tween(end: iconSize),
-            duration: duration,
-            curve: widget.curve,
-            builder: (context, size, _) => glyph(context, size),
-          )
-        : glyph(context, iconSize);
-    if (destination.hasBadge) {
-      final badgeLabel = destination.effectiveBadgeLabel;
-      icon = Badge(
-        label: badgeLabel == null ? null : Text(badgeLabel),
-        child: icon,
-      );
-    }
-
-    final base = theme.resolvedLabelStyle(widget.textTheme, selected: selected);
-    final labelScale = !selected
-        ? 1.0
-        : widget.activeLabelOnly
-        ? theme.activeLabelScale
-        : widget.expanded
-        ? theme.expandedLabelScale
-        : 1.0;
-    final style = labelScale == 1
-        ? base
-        : base.copyWith(fontSize: (base.fontSize ?? 12) * labelScale);
-    final text = Text(
-      destination.label,
-      // The animated style below owns it in the uneven layout, so the label
-      // grows with the selection instead of jumping.
-      style: widget.expanded ? null : style,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-    );
-    final label = Padding(
-      padding: EdgeInsets.only(
-        top: widget.activeLabelOnly
-            ? theme.activeLabelSpacing
-            : theme.iconLabelSpacing,
-      ),
-      child: widget.expanded
-          ? AnimatedDefaultTextStyle(
-              style: style,
-              duration: duration,
-              curve: widget.curve,
-              child: text,
-            )
-          : text,
-    );
-
-    Widget content = Padding(
-      padding: theme.itemPadding,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          icon,
-          // In the active-only mode the label folds away and fades rather than
-          // popping out. Otherwise it is plain, as there is nothing to animate.
-          if (widget.showLabels)
-            Flexible(
-              child: !widget.activeLabelOnly
-                  ? label
-                  : AnimatedSwitcher(
-                      duration: duration,
-                      switchInCurve: widget.curve,
-                      switchOutCurve: widget.curve,
-                      transitionBuilder: (child, animation) => SizeTransition(
-                        sizeFactor: animation,
-                        child: FadeTransition(opacity: animation, child: child),
-                      ),
-                      child: showLabel
-                          ? KeyedSubtree(
-                              key: const ValueKey(true),
-                              // SizeTransition start-aligns its child, so the
-                              // label spans the tile to stay centred.
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: label,
-                              ),
-                            )
-                          : const SizedBox.shrink(key: ValueKey(false)),
-                    ),
-            ),
-        ],
+    final style = theme.indicatorStyle;
+    final pill = style == NavBarIndicatorStyle.pill;
+    final color = pill ? theme.indicatorColor : accent ?? theme.indicatorColor;
+    final fill = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: theme.indicatorGradient == null ? color : null,
+        gradient: theme.indicatorGradient,
+        shadows: theme.indicatorShadows,
+        shape: switch (style) {
+          NavBarIndicatorStyle.pill => theme.resolvedIndicatorShape,
+          NavBarIndicatorStyle.underline => const StadiumBorder(),
+          NavBarIndicatorStyle.dot => const CircleBorder(),
+        },
       ),
     );
-
-    final tooltip =
-        destination.tooltip ?? (widget.showLabels ? null : destination.label);
-    if (tooltip != null && !hasMenu) {
-      content = Tooltip(message: tooltip, child: content);
-    }
-
-    // "Tab 2 of 3", as Material's own bar announces. The web's tab role already
-    // carries the position; and a host without Material localizations simply
-    // gets no hint rather than an exception.
-    final position = kIsWeb
-        ? null
-        : Localizations.of<MaterialLocalizations>(
-            context,
-            MaterialLocalizations,
-          )?.tabLabel(tabIndex: widget.index + 1, tabCount: widget.count);
-
-    return Semantics(
-      role: SemanticsRole.tab,
-      button: true,
-      selected: selected,
-      focusable: true,
-      focused: _focused,
-      label: destination.semanticLabel ?? destination.label,
-      hint: position,
-      value: destination.hasBadge ? destination.effectiveBadgeLabel : null,
-      excludeSemantics: true,
-      enabled: enabled ? null : false,
-      onTap: enabled ? _activate : null,
-      // A transparent Material of its own, so the ink from the tap lands over
-      // the indicator instead of on some far-away ancestor underneath it.
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          // InkWell brings the keyboard with it: the tile takes focus in the
-          // traversal order and answers Enter and Space, which a bare
-          // GestureDetector never did.
-          onTap: enabled ? _activate : null,
-          onDoubleTap: enabled ? widget.onDoubleTap : null,
-          onLongPress: enabled && hasMenu ? _openMenu : null,
-          onFocusChange: (focused) => setState(() => _focused = focused),
-          customBorder: theme.resolvedIndicatorShape,
-          overlayColor: WidgetStateProperty.resolveWith(
-            (states) => base0.withValues(alpha: _overlayAlpha(states)),
-          ),
-          child: content,
+    return switch (style) {
+      NavBarIndicatorStyle.pill => fill,
+      NavBarIndicatorStyle.underline => Align(
+        alignment: Alignment.bottomCenter,
+        child: FractionallySizedBox(
+          widthFactor: _underlineWidthFactor,
+          child: SizedBox(height: _underlineHeight, child: fill),
         ),
       ),
-    );
+      NavBarIndicatorStyle.dot => Align(
+        alignment: Alignment.bottomCenter,
+        child: SizedBox.square(dimension: _dotSize, child: fill),
+      ),
+    };
   }
 }

@@ -34,6 +34,7 @@ class NavBarDestination {
     this.badgeCount,
     this.badgeMaxCount = 99,
     this.menuItems = const [],
+    this.accentColor,
   }) : fillIcon = fillIcon ?? lineIcon;
 
   /// The text shown under the icon.
@@ -74,6 +75,10 @@ class NavBarDestination {
   /// (and no [tooltip] suppression) when empty.
   final List<NavBarMenuItem> menuItems;
 
+  /// The colour of this destination while selected, in place of the theme's
+  /// `selectedItemColor`. It also colours an underline or dot indicator.
+  final Color? accentColor;
+
   /// Whether any badge is drawn.
   bool get hasBadge => badgeCount != null ? badgeCount! > 0 : showBadge;
 
@@ -101,6 +106,7 @@ class NavBarDestination {
           other.enabled == enabled &&
           other.badgeCount == badgeCount &&
           other.badgeMaxCount == badgeMaxCount &&
+          other.accentColor == accentColor &&
           listEquals(other.menuItems, menuItems);
 
   @override
@@ -116,6 +122,7 @@ class NavBarDestination {
     badgeCount,
     badgeMaxCount,
     Object.hashAll(menuItems),
+    accentColor,
   );
 }
 
@@ -123,7 +130,11 @@ class NavBarDestination {
 @immutable
 class NavBarMenuItem {
   /// Creates an entry labelled [label] that runs [onSelected] when chosen.
-  const NavBarMenuItem({required this.label, required this.onSelected});
+  const NavBarMenuItem({
+    required this.label,
+    required this.onSelected,
+    this.enabled = true,
+  });
 
   /// The entry's text.
   final String label;
@@ -131,14 +142,18 @@ class NavBarMenuItem {
   /// Called when the entry is chosen.
   final VoidCallback onSelected;
 
+  /// Whether the entry can be chosen.
+  final bool enabled;
+
   @override
   bool operator ==(Object other) =>
       other is NavBarMenuItem &&
       other.label == label &&
-      other.onSelected == onSelected;
+      other.onSelected == onSelected &&
+      other.enabled == enabled;
 
   @override
-  int get hashCode => Object.hash(label, onSelected);
+  int get hashCode => Object.hash(label, onSelected, enabled);
 }
 
 /// Builds a destination's icon in place of the plain `Icon`, for animated or

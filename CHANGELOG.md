@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.7.0
+
+- **Added:** `hideOnScrollController` — the bar hides while scrolling down.
+- **Added:** `centerAction` — a button docked between destinations (the bar then
+  drops its tab-bar semantics role).
+- **Added:** `dragToSelect` — drag along the bar to slide the pill and select.
+- **Added:** `badgeColor`, `badgeTextColor`, `badgeTextStyle` theme fields.
+- **Added:** `NavBarDestination.accentColor`.
+- **Added:** `indicatorGradient` and `indicatorShadows`.
+- **Added:** `indicatorStyle` (`NavBarIndicatorStyle`): pill, underline, dot.
+- **Added:** `maxVisibleDestinations` / `moreDestination` — a "More" overflow
+  menu; `NavBarMenuItem.enabled`.
+- **Added:** `arrowKeyNavigation` — arrows, Home and End change the selection.
+- **Added:** `animateBadges`.
+- **Fixed:** a replaced `onSelectedDoubleTap` was ignored.
+- **Fixed:** icons from a stable `iconBuilder` that reads outside state went
+  stale. Behaviour change: tiles with an `iconBuilder` now rebuild with the bar.
+- **Fixed:** screen readers can open the long-press menu.
+- **Fixed:** after the destinations shrank, index 0 was highlighted instead of a
+  valid `activeIndex`.
+- **Fixed:** an `itemSpacing` too large for the width threw a layout error; the
+  gaps are now dropped.
+- **Performance:** a step-count change under `distanceScaledDuration` no longer
+  rebuilds every tile, and the theme is deep-compared once per build.
+
 ## 1.6.0
 
 - **Tested:** RTL audit — destination order, indicator slide (also in the uneven

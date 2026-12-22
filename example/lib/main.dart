@@ -114,9 +114,8 @@ class _ExamplePageState extends State<ExamplePage> {
               // The demo theme's bar is nearly opaque, which would hide the
               // frost — a glass bar has to let what is behind it through.
               barColor: _glass
-                  ? Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerLow.withValues(alpha: 0.55)
+                  ? Theme.of(context).colorScheme.surfaceContainerLow
+                        .withValues(alpha: 0.55)
                   : null,
               // The scrim would fill in exactly what the glass is there to
               // show, so it stands down while the frost is on.
