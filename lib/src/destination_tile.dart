@@ -60,7 +60,9 @@ class _DestinationTile extends StatefulWidget {
       other.activeLabelOnly == activeLabelOnly &&
       other.expanded == expanded &&
       other.showLabels == showLabels &&
-      other.iconBuilder == iconBuilder &&
+      // A builder may read state this tile cannot see, so it is never cached.
+      iconBuilder == null &&
+      other.iconBuilder == null &&
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
       other.duration == duration &&
       other.curve == curve;
@@ -261,6 +263,7 @@ class _DestinationTileState extends State<_DestinationTile> {
       excludeSemantics: true,
       enabled: enabled ? null : false,
       onTap: enabled ? _activate : null,
+      onLongPress: enabled && hasMenu ? _openMenu : null,
       // A transparent Material of its own, so the ink from the tap lands over
       // the indicator instead of on some far-away ancestor underneath it.
       child: Material(

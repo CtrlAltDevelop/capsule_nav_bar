@@ -365,6 +365,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         _isValid(widget.activeIndex) &&
         widget.activeIndex != _activeIndex) {
       setState(() => _moveTo(widget.activeIndex));
+    } else if (!_isValid(_activeIndex) && _isValid(widget.activeIndex)) {
+      // The destinations shrank past the highlight.
+      _moveTo(widget.activeIndex);
     }
   }
 
@@ -379,6 +382,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     }
     widget.onDestinationSelected(index);
   }
+
+  // Reads the callback at call time: a cached tile must not keep a stale one.
+  void _handleDoubleTap(int index) => widget.onSelectedDoubleTap?.call(index);
 
   /// The theme, with this widget's per-instance overrides applied.
   CapsuleNavBarTheme _theme(BuildContext context) =>
@@ -494,7 +500,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                         (theme.activeLabelOnly ||
                             theme.activeItemWidth != null),
                     onTap: _handleTap,
-                    onDoubleTap: widget.onSelectedDoubleTap,
+                    onDoubleTap: widget.onSelectedDoubleTap == null
+                        ? null
+                        : _handleDoubleTap,
                     cache: _cached,
                     duration: duration,
                     curve: widget.curve,
@@ -612,9 +620,14 @@ class _Bar extends StatelessWidget {
           // fixed width, or a number of shares — so its label has room:
           // "Social Trade" would not fit a plain equal share. Everything slides
           // together.
+          final count = destinations.length;
+          // Gaps that would leave the destinations no room are dropped.
+          final gap =
+              !vertical &&
+                  (count - 1) * theme.itemSpacing >= constraints.maxWidth
+              ? 0.0
+              : theme.itemSpacing;
           if (expanded) {
-            final count = destinations.length;
-            final gap = theme.itemSpacing;
             // What the gaps leave to share out between the destinations.
             final inner = math.max(
               0.0,
@@ -674,9 +687,7 @@ class _Bar extends StatelessWidget {
 
           final itemWidth = vertical
               ? constraints.maxWidth
-              : (constraints.maxWidth -
-                        (destinations.length - 1) * theme.itemSpacing) /
-                    destinations.length;
+              : (constraints.maxWidth - (count - 1) * gap) / count;
           return Stack(
             children: [
               _Indicator(
@@ -692,7 +703,7 @@ class _Bar extends StatelessWidget {
               ),
               Flex(
                 direction: vertical ? Axis.vertical : Axis.horizontal,
-                spacing: theme.itemSpacing,
+                spacing: gap,
                 children: [
                   for (var i = 0; i < destinations.length; i++)
                     Expanded(child: tile(i)),
