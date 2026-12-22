@@ -101,6 +101,8 @@ class CapsuleNavBar extends StatefulWidget {
     this.scrimColor,
     this.useSafeArea,
     this.semanticLabel,
+    this.indicatorStyle,
+    this.indicatorGradient,
   }) : assert(destinations.length > 0, 'destinations must not be empty');
 
   /// The destinations, laid out in order across the bar. Must not be empty.
@@ -264,6 +266,13 @@ class CapsuleNavBar extends StatefulWidget {
   /// of the system inset at the bottom of the screen.
   final bool? useSafeArea;
 
+  /// Overrides [CapsuleNavBarTheme.indicatorStyle].
+  final NavBarIndicatorStyle? indicatorStyle;
+
+  /// Overrides [CapsuleNavBarTheme.indicatorGradient], and with it
+  /// [indicatorColor].
+  final Gradient? indicatorGradient;
+
   /// Screen-reader label for the bar as a whole.
   final String? semanticLabel;
 
@@ -424,6 +433,11 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         unselectedItemColor: widget.unselectedItemColor,
         scrimColor: widget.scrimColor,
         useSafeArea: widget.useSafeArea,
+        indicatorStyle: widget.indicatorStyle,
+        indicatorGradient: widget.indicatorGradient,
+        // As for the bar: a colour set here beats the theme's gradient.
+        clearIndicatorGradient:
+            widget.indicatorColor != null && widget.indicatorGradient == null,
       );
 
   @override
@@ -594,6 +608,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final accent = destinations[activeIndex].accentColor;
 
     final content = Padding(
       padding: theme.barPadding,
@@ -671,12 +686,7 @@ class _Bar extends StatelessWidget {
                   start: activeIndex * (unit + gap),
                   width: active,
                   child: RepaintBoundary(
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: theme.indicatorColor,
-                        shape: theme.resolvedIndicatorShape,
-                      ),
-                    ),
+                    child: _IndicatorFill(theme: theme, accent: accent),
                   ),
                 ),
                 for (var i = 0; i < destinations.length; i++)
@@ -696,6 +706,7 @@ class _Bar extends StatelessWidget {
             children: [
               _Indicator(
                 theme: theme,
+                accent: accent,
                 duration: duration,
                 curve: curve,
                 width: itemWidth,
@@ -779,6 +790,7 @@ class _Bar extends StatelessWidget {
 class _Indicator extends StatelessWidget {
   const _Indicator({
     required this.theme,
+    required this.accent,
     required this.duration,
     required this.curve,
     required this.width,
@@ -787,6 +799,7 @@ class _Indicator extends StatelessWidget {
   });
 
   final CapsuleNavBarTheme theme;
+  final Color? accent;
   final Duration duration;
   final Curve curve;
   final double width;
@@ -813,15 +826,58 @@ class _Indicator extends StatelessWidget {
             key: CapsuleNavBar.indicatorKey,
             width: width,
             height: height ?? double.infinity,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: theme.indicatorColor,
-                shape: theme.resolvedIndicatorShape,
-              ),
-            ),
+            child: _IndicatorFill(theme: theme, accent: accent),
           ),
         ),
       ),
     );
+  }
+}
+
+/// What the indicator draws inside its slot, per [NavBarIndicatorStyle].
+class _IndicatorFill extends StatelessWidget {
+  const _IndicatorFill({required this.theme, required this.accent});
+
+  static const double _underlineHeight = 3;
+  static const double _underlineWidthFactor = 0.4;
+  static const double _dotSize = 5;
+
+  final CapsuleNavBarTheme theme;
+
+  /// The selected destination's accent, which colours an underline or a dot.
+  /// A pill keeps the theme's fill, as the accent colours what sits on it.
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = theme.indicatorStyle;
+    final pill = style == NavBarIndicatorStyle.pill;
+    final color = pill ? theme.indicatorColor : accent ?? theme.indicatorColor;
+    final fill = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: theme.indicatorGradient == null ? color : null,
+        gradient: theme.indicatorGradient,
+        shadows: theme.indicatorShadows,
+        shape: switch (style) {
+          NavBarIndicatorStyle.pill => theme.resolvedIndicatorShape,
+          NavBarIndicatorStyle.underline => const StadiumBorder(),
+          NavBarIndicatorStyle.dot => const CircleBorder(),
+        },
+      ),
+    );
+    return switch (style) {
+      NavBarIndicatorStyle.pill => fill,
+      NavBarIndicatorStyle.underline => Align(
+        alignment: Alignment.bottomCenter,
+        child: FractionallySizedBox(
+          widthFactor: _underlineWidthFactor,
+          child: SizedBox(height: _underlineHeight, child: fill),
+        ),
+      ),
+      NavBarIndicatorStyle.dot => Align(
+        alignment: Alignment.bottomCenter,
+        child: SizedBox.square(dimension: _dotSize, child: fill),
+      ),
+    };
   }
 }

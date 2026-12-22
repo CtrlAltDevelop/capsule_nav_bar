@@ -267,6 +267,13 @@ The knobs, in short:
 | **Glass** | `glass`, `glassBlur` |
 | **Metrics** | `height`, `itemWidth`, `iconSize`, `iconLabelSpacing`, `barPadding`, `itemPadding`, `margin`, `scrimHeight` |
 
+### Indicator and badges
+
+`indicatorStyle` draws the selection as a `pill` (the default), an `underline`
+or a `dot`. `indicatorGradient` and `indicatorShadows` fill and lift it.
+`badgeColor`, `badgeTextColor` and `badgeTextStyle` restyle the badges, and a
+destination's `accentColor` colours it (and an underline or dot) while selected.
+
 ### Corners
 
 By default the bar's corners are a **superellipse** — the smoothed, iOS-style

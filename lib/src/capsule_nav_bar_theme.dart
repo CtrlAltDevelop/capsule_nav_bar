@@ -1,6 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// How the selection indicator is drawn.
+enum NavBarIndicatorStyle {
+  /// A pill filling the selected destination.
+  pill,
+
+  /// A short bar under the selected destination.
+  underline,
+
+  /// A small dot under the selected destination.
+  dot,
+}
+
 /// Everything a [CapsuleNavBar] needs to paint itself.
 ///
 /// Register it as a [ThemeExtension] so the bar follows your app's light and
@@ -58,6 +70,12 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
     this.scrimHeight = 56,
     this.useSafeArea = true,
     this.maxHeightScale = 1.6,
+    this.indicatorStyle = NavBarIndicatorStyle.pill,
+    this.indicatorGradient,
+    this.indicatorShadows = const <BoxShadow>[],
+    this.badgeColor,
+    this.badgeTextColor,
+    this.badgeTextStyle,
   }) : assert(maxHeightScale >= 1, 'maxHeightScale must be at least 1'),
        assert(itemSpacing >= 0, 'itemSpacing must not be negative'),
        assert(activeItemFlex >= 1, 'activeItemFlex must be at least 1'),
@@ -251,6 +269,24 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
   /// bar to [height] and let long labels ellipsize.
   final double maxHeightScale;
 
+  /// How the indicator is drawn: a pill, an underline or a dot.
+  final NavBarIndicatorStyle indicatorStyle;
+
+  /// Fill of the indicator as a gradient. Wins over [indicatorColor].
+  final Gradient? indicatorGradient;
+
+  /// Shadows cast by the indicator. The bar clips whatever leaves its shape.
+  final List<BoxShadow> indicatorShadows;
+
+  /// Fill of the badges. The ambient `BadgeTheme` applies when null.
+  final Color? badgeColor;
+
+  /// Colour of the badge text, on the same terms.
+  final Color? badgeTextColor;
+
+  /// Style of the badge text, on the same terms.
+  final TextStyle? badgeTextStyle;
+
   /// The registered [CapsuleNavBarTheme], or one derived from the ambient
   /// [ColorScheme] when the host has not registered an extension.
   static CapsuleNavBarTheme of(BuildContext context) {
@@ -347,6 +383,16 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
     double? scrimHeight,
     bool? useSafeArea,
     double? maxHeightScale,
+    NavBarIndicatorStyle? indicatorStyle,
+    Gradient? indicatorGradient,
+    List<BoxShadow>? indicatorShadows,
+    Color? badgeColor,
+    Color? badgeTextColor,
+    TextStyle? badgeTextStyle,
+    bool clearIndicatorGradient = false,
+    bool clearBadgeColor = false,
+    bool clearBadgeTextColor = false,
+    bool clearBadgeTextStyle = false,
     bool clearBarGradient = false,
     bool clearLabelStyle = false,
     bool clearSelectedLabelStyle = false,
@@ -399,6 +445,18 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
     scrimHeight: scrimHeight ?? this.scrimHeight,
     useSafeArea: useSafeArea ?? this.useSafeArea,
     maxHeightScale: maxHeightScale ?? this.maxHeightScale,
+    indicatorStyle: indicatorStyle ?? this.indicatorStyle,
+    indicatorGradient: clearIndicatorGradient
+        ? null
+        : indicatorGradient ?? this.indicatorGradient,
+    indicatorShadows: indicatorShadows ?? this.indicatorShadows,
+    badgeColor: clearBadgeColor ? null : badgeColor ?? this.badgeColor,
+    badgeTextColor: clearBadgeTextColor
+        ? null
+        : badgeTextColor ?? this.badgeTextColor,
+    badgeTextStyle: clearBadgeTextStyle
+        ? null
+        : badgeTextStyle ?? this.badgeTextStyle,
   );
 
   @override
@@ -489,6 +547,18 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
       scrimHeight: _lerpDouble(scrimHeight, other.scrimHeight, t),
       useSafeArea: t < 0.5 ? useSafeArea : other.useSafeArea,
       maxHeightScale: _lerpDouble(maxHeightScale, other.maxHeightScale, t),
+      indicatorStyle: t < 0.5 ? indicatorStyle : other.indicatorStyle,
+      indicatorGradient: Gradient.lerp(
+        indicatorGradient,
+        other.indicatorGradient,
+        t,
+      ),
+      indicatorShadows:
+          BoxShadow.lerpList(indicatorShadows, other.indicatorShadows, t) ??
+          indicatorShadows,
+      badgeColor: Color.lerp(badgeColor, other.badgeColor, t),
+      badgeTextColor: Color.lerp(badgeTextColor, other.badgeTextColor, t),
+      badgeTextStyle: TextStyle.lerp(badgeTextStyle, other.badgeTextStyle, t),
     );
   }
 
@@ -535,6 +605,11 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
     scrimHeight,
     useSafeArea,
     maxHeightScale,
+    indicatorStyle,
+    indicatorGradient,
+    badgeColor,
+    badgeTextColor,
+    badgeTextStyle,
   ];
 
   @override
@@ -543,12 +618,16 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
     return other is CapsuleNavBarTheme &&
         // The shadow list is compared by value; the rest are immutable.
         listEquals(other.barShadows, barShadows) &&
+        listEquals(other.indicatorShadows, indicatorShadows) &&
         listEquals(other._fields, _fields);
   }
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(_fields), Object.hashAll(barShadows));
+  int get hashCode => Object.hash(
+    Object.hashAll(_fields),
+    Object.hashAll(barShadows),
+    Object.hashAll(indicatorShadows),
+  );
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -651,6 +730,30 @@ class CapsuleNavBarTheme extends ThemeExtension<CapsuleNavBarTheme>
           ifFalse: 'ignores the safe area',
         ),
       )
-      ..add(DoubleProperty('maxHeightScale', maxHeightScale));
+      ..add(DoubleProperty('maxHeightScale', maxHeightScale))
+      ..add(EnumProperty('indicatorStyle', indicatorStyle))
+      ..add(
+        DiagnosticsProperty<Gradient>(
+          'indicatorGradient',
+          indicatorGradient,
+          defaultValue: null,
+        ),
+      )
+      ..add(
+        IterableProperty<BoxShadow>(
+          'indicatorShadows',
+          indicatorShadows,
+          defaultValue: const <BoxShadow>[],
+        ),
+      )
+      ..add(ColorProperty('badgeColor', badgeColor, defaultValue: null))
+      ..add(ColorProperty('badgeTextColor', badgeTextColor, defaultValue: null))
+      ..add(
+        DiagnosticsProperty<TextStyle>(
+          'badgeTextStyle',
+          badgeTextStyle,
+          defaultValue: null,
+        ),
+      );
   }
 }

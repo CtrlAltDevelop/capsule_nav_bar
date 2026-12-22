@@ -118,7 +118,8 @@ class _DestinationTileState extends State<_DestinationTile> {
     final hasMenu = destination.menuItems.isNotEmpty;
     final selected = widget.selected;
     final enabled = destination.enabled;
-    final base0 = theme.colorFor(selected: selected);
+    final accent = selected ? destination.accentColor : null;
+    final base0 = accent ?? theme.colorFor(selected: selected);
     final color = enabled
         ? base0
         : base0.withValues(alpha: base0.a * _kDisabledAlpha);
@@ -157,12 +158,16 @@ class _DestinationTileState extends State<_DestinationTile> {
     if (destination.hasBadge) {
       final badgeLabel = destination.effectiveBadgeLabel;
       icon = Badge(
+        backgroundColor: theme.badgeColor,
+        textColor: theme.badgeTextColor,
+        textStyle: theme.badgeTextStyle,
         label: badgeLabel == null ? null : Text(badgeLabel),
         child: icon,
       );
     }
 
-    final base = theme.resolvedLabelStyle(widget.textTheme, selected: selected);
+    var base = theme.resolvedLabelStyle(widget.textTheme, selected: selected);
+    if (accent != null) base = base.copyWith(color: accent);
     final labelScale = !selected
         ? 1.0
         : widget.activeLabelOnly

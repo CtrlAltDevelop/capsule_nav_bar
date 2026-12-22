@@ -34,6 +34,7 @@ class NavBarDestination {
     this.badgeCount,
     this.badgeMaxCount = 99,
     this.menuItems = const [],
+    this.accentColor,
   }) : fillIcon = fillIcon ?? lineIcon;
 
   /// The text shown under the icon.
@@ -74,6 +75,10 @@ class NavBarDestination {
   /// (and no [tooltip] suppression) when empty.
   final List<NavBarMenuItem> menuItems;
 
+  /// The colour of this destination while selected, in place of the theme's
+  /// `selectedItemColor`. It also colours an underline or dot indicator.
+  final Color? accentColor;
+
   /// Whether any badge is drawn.
   bool get hasBadge => badgeCount != null ? badgeCount! > 0 : showBadge;
 
@@ -101,6 +106,7 @@ class NavBarDestination {
           other.enabled == enabled &&
           other.badgeCount == badgeCount &&
           other.badgeMaxCount == badgeMaxCount &&
+          other.accentColor == accentColor &&
           listEquals(other.menuItems, menuItems);
 
   @override
@@ -116,6 +122,7 @@ class NavBarDestination {
     badgeCount,
     badgeMaxCount,
     Object.hashAll(menuItems),
+    accentColor,
   );
 }
 

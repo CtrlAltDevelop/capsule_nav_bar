@@ -1,0 +1,146 @@
+import 'package:capsule_nav_bar/capsule_nav_bar.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _items = [
+  NavBarDestination(label: 'A', lineIcon: Icons.home),
+  NavBarDestination(label: 'B', lineIcon: Icons.search),
+  NavBarDestination(label: 'C', lineIcon: Icons.person),
+  NavBarDestination(label: 'D', lineIcon: Icons.mail),
+];
+
+const _theme = CapsuleNavBarTheme(
+  barColor: Colors.white,
+  indicatorColor: Colors.grey,
+  selectedItemColor: Colors.black,
+  unselectedItemColor: Colors.blueGrey,
+);
+
+final _indicator = find.byKey(CapsuleNavBar.indicatorKey);
+
+Widget _host(Widget child, {CapsuleNavBarTheme theme = _theme}) => MaterialApp(
+  theme: ThemeData(extensions: [theme]),
+  home: Scaffold(
+    body: Align(alignment: Alignment.bottomCenter, child: child),
+  ),
+);
+
+Decoration _indicatorDecoration(WidgetTester tester) => tester
+    .widget<DecoratedBox>(
+      find.descendant(of: _indicator, matching: find.byType(DecoratedBox)),
+    )
+    .decoration;
+
+void main() {
+  CapsuleNavBar bar({
+    List<NavBarDestination> items = _items,
+    int activeIndex = 0,
+    ValueChanged<int>? onSelected,
+    NavBarIndicatorStyle? style,
+  }) => CapsuleNavBar(
+    destinations: items,
+    activeIndex: activeIndex,
+    onDestinationSelected: onSelected ?? (_) {},
+    indicatorStyle: style,
+  );
+
+  group('theme', () {
+    testWidgets('colours and styles the badges', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          bar(
+            items: const [
+              NavBarDestination(
+                label: 'A',
+                lineIcon: Icons.home,
+                badgeCount: 2,
+              ),
+            ],
+          ),
+          theme: _theme.copyWith(
+            badgeColor: Colors.green,
+            badgeTextColor: Colors.yellow,
+            badgeTextStyle: const TextStyle(fontSize: 9),
+          ),
+        ),
+      );
+      final badge = tester.widget<Badge>(find.byType(Badge));
+      expect(badge.backgroundColor, Colors.green);
+      expect(badge.textColor, Colors.yellow);
+      expect(badge.textStyle!.fontSize, 9);
+    });
+
+    testWidgets('fills the indicator with a gradient and shadows', (
+      tester,
+    ) async {
+      const gradient = LinearGradient(colors: [Colors.red, Colors.blue]);
+      const shadows = [BoxShadow(blurRadius: 2)];
+      await tester.pumpWidget(
+        _host(
+          bar(),
+          theme: _theme.copyWith(
+            indicatorGradient: gradient,
+            indicatorShadows: shadows,
+          ),
+        ),
+      );
+      final decoration = _indicatorDecoration(tester) as ShapeDecoration;
+      expect(decoration.gradient, gradient);
+      expect(decoration.shadows, shadows);
+    });
+
+    test('compares, copies and lerps the new fields', () {
+      final other = _theme.copyWith(
+        indicatorStyle: NavBarIndicatorStyle.dot,
+        indicatorShadows: const [BoxShadow(blurRadius: 2)],
+        badgeColor: Colors.green,
+      );
+      expect(other, isNot(_theme));
+      expect(_theme.lerp(other, 1).indicatorStyle, NavBarIndicatorStyle.dot);
+      expect(_theme.lerp(other, 1).indicatorShadows, other.indicatorShadows);
+      expect(other.copyWith(clearBadgeColor: true).badgeColor, isNull);
+    });
+
+    for (final style in [
+      NavBarIndicatorStyle.underline,
+      NavBarIndicatorStyle.dot,
+    ]) {
+      testWidgets('draws a small $style at the bottom', (tester) async {
+        await tester.pumpWidget(_host(bar(style: style)));
+        final slot = tester.getRect(_indicator);
+        final mark = tester.getRect(
+          find.descendant(of: _indicator, matching: find.byType(DecoratedBox)),
+        );
+        expect(mark.width, lessThan(slot.width / 2));
+        expect(mark.height, lessThan(6));
+        expect(mark.bottom, slot.bottom);
+      });
+    }
+  });
+
+  testWidgets('accentColor colours the selected destination and underline', (
+    tester,
+  ) async {
+    const items = [
+      NavBarDestination(
+        label: 'A',
+        lineIcon: Icons.home,
+        accentColor: Colors.red,
+      ),
+      NavBarDestination(label: 'B', lineIcon: Icons.search),
+    ];
+    await tester.pumpWidget(
+      _host(bar(items: items, style: NavBarIndicatorStyle.underline)),
+    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.home)).color, Colors.red);
+    expect(tester.widget<Text>(find.text('A')).style!.color, Colors.red);
+    expect((_indicatorDecoration(tester) as ShapeDecoration).color, Colors.red);
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Icon>(find.byIcon(Icons.home)).color, Colors.blueGrey);
+    expect(
+      (_indicatorDecoration(tester) as ShapeDecoration).color,
+      Colors.grey,
+    );
+  });
+}
