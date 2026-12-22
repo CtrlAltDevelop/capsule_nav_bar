@@ -274,6 +274,14 @@ takes no index. `maxVisibleDestinations` caps the slots: the last one becomes
 `moreDestination`, which opens a menu of the rest. `activeIndex` and
 `onDestinationSelected` keep indexing the full `destinations` list.
 
+### Gestures, keys and scrolling
+
+- `dragToSelect` slides the indicator under a finger dragged along the bar.
+- `arrowKeyNavigation` lets the arrow keys, Home and End change the selection
+  while a destination has focus.
+- `hideOnScrollController` takes your page's `ScrollController`: the bar slides
+  away while scrolling down and returns on scrolling up.
+
 ### Indicator and badges
 
 `indicatorStyle` draws the selection as a `pill` (the default), an `underline`

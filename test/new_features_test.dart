@@ -1,4 +1,5 @@
 import 'package:capsule_nav_bar/capsule_nav_bar.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -210,5 +211,103 @@ void main() {
       tester.getCenter(_indicator).dx,
       closeTo(tester.getCenter(find.text('More')).dx, 1),
     );
+  });
+
+  for (final uneven in [false, true]) {
+    for (final axis in Axis.values) {
+      testWidgets('dragToSelect slides and reports once ($axis $uneven)', (
+        tester,
+      ) async {
+        final selected = <int>[];
+        await tester.pumpWidget(
+          _host(
+            CapsuleNavBar(
+              destinations: _items,
+              activeIndex: 0,
+              axis: axis,
+              activeLabelOnly: uneven,
+              dragToSelect: true,
+              onDestinationSelected: selected.add,
+            ),
+          ),
+        );
+        Offset at(IconData icon) =>
+            tester.getCenter(find.widgetWithIcon(InkWell, icon));
+        final gesture = await tester.startGesture(at(Icons.home));
+        final end = at(Icons.person);
+        final start = at(Icons.home);
+        for (var i = 1; i <= 10; i++) {
+          await gesture.moveTo(Offset.lerp(start, end, i / 10)!);
+          await tester.pump();
+        }
+        expect(selected, isEmpty);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(selected, hasLength(1));
+        expect(selected.single, greaterThan(0));
+      });
+    }
+  }
+
+  testWidgets('arrow keys select the neighbour, wrapping', (tester) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      _host(
+        CapsuleNavBar(
+          destinations: _items,
+          activeIndex: 0,
+          arrowKeyNavigation: true,
+          onDestinationSelected: selected.add,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(selected, [1, 2, 0, 3, 3]);
+  });
+
+  testWidgets('hideOnScrollController hides and reveals the bar', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ListView(
+                controller: controller,
+                children: const [SizedBox(height: 3000)],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: CapsuleNavBar(
+                  destinations: _items,
+                  activeIndex: 0,
+                  hideOnScrollController: controller,
+                  onDestinationSelected: (_) {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final shown = tester.getTopLeft(_indicator).dy;
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_indicator).dy, greaterThan(shown));
+    await tester.drag(find.byType(ListView), const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(_indicator).dy, shown);
   });
 }

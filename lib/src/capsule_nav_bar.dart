@@ -2,7 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'capsule_nav_bar_theme.dart';
@@ -104,6 +105,9 @@ class CapsuleNavBar extends StatefulWidget {
     this.indicatorStyle,
     this.indicatorGradient,
     this.centerAction,
+    this.dragToSelect = false,
+    this.arrowKeyNavigation = false,
+    this.hideOnScrollController,
     this.maxVisibleDestinations,
     this.moreDestination = const NavBarDestination(
       label: 'More',
@@ -289,6 +293,19 @@ class CapsuleNavBar extends StatefulWidget {
   /// semantics role, which admits tabs only.
   final Widget? centerAction;
 
+  /// Whether dragging along the bar slides the indicator under the finger.
+  /// [onDestinationSelected] is called once, when the finger lifts.
+  final bool dragToSelect;
+
+  /// Whether the arrow keys, Home and End select a neighbouring destination
+  /// while one has focus: left and right on a bar, up and down on a rail.
+  final bool arrowKeyNavigation;
+
+  /// The controller of the page's scroll view. The bar slides out of the way
+  /// while the user scrolls towards the end, and back when they scroll the
+  /// other way or the selection changes. Ignored by a vertical rail.
+  final ScrollController? hideOnScrollController;
+
   /// The most slots the destinations may take. With more destinations than
   /// this, the last slot is [moreDestination], which opens a menu of the rest.
   /// Indices stay those of [destinations].
@@ -376,6 +393,107 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   // rebuilds the two tiles involved, not all of them.
   final _tiles = <int, _DestinationTile>{};
 
+  bool _hidden = false;
+  int? _dragFrom;
+  final _focusNodes = <int, FocusNode>{};
+
+  FocusNode _focusNode(int slot) =>
+      _focusNodes.putIfAbsent(slot, FocusNode.new);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.hideOnScrollController?.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    widget.hideOnScrollController?.removeListener(_onScroll);
+    for (final node in _focusNodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onScroll() {
+    for (final position in widget.hideOnScrollController!.positions) {
+      final direction = position.userScrollDirection;
+      final atStart = position.pixels <= position.minScrollExtent;
+      final hidden = atStart
+          ? false
+          : switch (direction) {
+              ScrollDirection.reverse => true,
+              ScrollDirection.forward => false,
+              ScrollDirection.idle => _hidden,
+            };
+      if (hidden != _hidden) setState(() => _hidden = hidden);
+    }
+  }
+
+  void _dragTo(int slot) {
+    if (slot == _moreSlot || !widget.destinations[slot].enabled) return;
+    _dragFrom ??= _activeIndex;
+    if (slot == _activeIndex) return;
+    if (widget.hapticFeedback) HapticFeedback.selectionClick();
+    setState(() => _moveTo(slot));
+  }
+
+  void _endDrag() {
+    final from = _dragFrom;
+    _dragFrom = null;
+    if (from != null && from != _activeIndex && _isValid(_activeIndex)) {
+      widget.onDestinationSelected(_activeIndex);
+    }
+  }
+
+  void _cancelDrag() {
+    final from = _dragFrom;
+    _dragFrom = null;
+    if (from != null && _isValid(from)) setState(() => _moveTo(from));
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final destinations = _visible(_activeIndex);
+    final from = _focusNodes.entries
+        .where((e) => e.key < destinations.length && e.value.hasFocus)
+        .firstOrNull
+        ?.key;
+    if (from == null) return KeyEventResult.ignored;
+    final vertical = widget.axis == Axis.vertical;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final back = vertical
+        ? LogicalKeyboardKey.arrowUp
+        : rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    final forward = vertical
+        ? LogicalKeyboardKey.arrowDown
+        : rtl
+        ? LogicalKeyboardKey.arrowLeft
+        : LogicalKeyboardKey.arrowRight;
+    final enabled = [
+      for (var i = 0; i < destinations.length; i++)
+        if (destinations[i].enabled) i,
+    ];
+    final at = enabled.indexOf(from);
+    final key = event.logicalKey;
+    final int to;
+    if (key == LogicalKeyboardKey.home) {
+      to = enabled.first;
+    } else if (key == LogicalKeyboardKey.end) {
+      to = enabled.last;
+    } else if (key == back || key == forward) {
+      to = enabled[(at + (key == back ? -1 : 1)) % enabled.length];
+    } else {
+      return KeyEventResult.ignored;
+    }
+    _focusNode(to).requestFocus();
+    // The overflow slot takes focus, but is not a destination to select.
+    if (to != _moreSlot) _handleTap(to);
+    return KeyEventResult.handled;
+  }
+
   _DestinationTile _cached(_DestinationTile fresh) {
     final old = _tiles[fresh.index];
     if (old != null && old.sameLook(fresh)) return old;
@@ -424,11 +542,17 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   void _moveTo(int index) {
     _steps = math.max(1, (_slotOf(index) - _slotOf(_activeIndex)).abs());
     _activeIndex = index;
+    _hidden = false;
   }
 
   @override
   void didUpdateWidget(CapsuleNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.hideOnScrollController != oldWidget.hideOnScrollController) {
+      oldWidget.hideOnScrollController?.removeListener(_onScroll);
+      widget.hideOnScrollController?.addListener(_onScroll);
+      _hidden = false;
+    }
     // Only a change by the host moves the highlight: an unrelated rebuild
     // mid-navigation carries the old index and must not snap a tap back. An
     // out-of-range index — the `-1` reported while a router sits between
@@ -531,7 +655,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     // Labels grow with the text scale, so the bar grows with them.
     final height = theme.heightFor(MediaQuery.textScalerOf(context));
 
-    return Semantics(
+    Widget bar = Semantics(
       // A tab bar may hold tabs only, which a centre action is not.
       role: widget.centerAction == null
           ? SemanticsRole.tabBar
@@ -579,6 +703,10 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                     destinations: destinations,
                     activeIndex: _slotOf(activeIndex),
                     moreSlot: _moreSlot,
+                    focusNodeOf: widget.arrowKeyNavigation ? _focusNode : null,
+                    onDrag: widget.dragToSelect ? _dragTo : null,
+                    onDragEnd: _endDrag,
+                    onDragCancel: _cancelDrag,
                     centerAction: widget.centerAction,
                     activeLabelOnly: theme.activeLabelOnly,
                     vertical: vertical,
@@ -606,6 +734,35 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         },
       ),
     );
+
+    if (widget.arrowKeyNavigation) {
+      bar = Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) => _onKey(event),
+        child: bar,
+      );
+    }
+    if (widget.hideOnScrollController != null && !vertical) {
+      bar = ExcludeFocus(
+        excluding: _hidden,
+        child: ExcludeSemantics(
+          excluding: _hidden,
+          child: IgnorePointer(
+            ignoring: _hidden,
+            child: AnimatedSlide(
+              offset: _hidden ? const Offset(0, 1) : Offset.zero,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : widget.duration,
+              curve: widget.curve,
+              child: bar,
+            ),
+          ),
+        ),
+      );
+    }
+    return bar;
   }
 }
 
@@ -647,6 +804,10 @@ class _Bar extends StatelessWidget {
     required this.activeIndex,
     required this.moreSlot,
     required this.centerAction,
+    required this.focusNodeOf,
+    required this.onDrag,
+    required this.onDragEnd,
+    required this.onDragCancel,
     required this.activeLabelOnly,
     required this.expanded,
     required this.vertical,
@@ -667,6 +828,12 @@ class _Bar extends StatelessWidget {
   final int activeIndex;
   final int? moreSlot;
   final Widget? centerAction;
+  final FocusNode Function(int)? focusNodeOf;
+
+  /// Set when the bar can be dragged along, with the slot under the finger.
+  final ValueChanged<int>? onDrag;
+  final VoidCallback onDragEnd;
+  final VoidCallback onDragCancel;
   final bool activeLabelOnly;
   final bool expanded;
   final bool vertical;
@@ -705,6 +872,7 @@ class _Bar extends StatelessWidget {
               duration: duration,
               curve: curve,
               opensMenuOnTap: i == moreSlot,
+              focusNode: focusNodeOf?.call(i),
               onTap: () => onTap(i),
               onDoubleTap:
                   i == activeIndex && i != moreSlot && onDoubleTap != null
@@ -712,6 +880,40 @@ class _Bar extends StatelessWidget {
                   : null,
             ),
           );
+
+          // Reports the last destination starting before the finger.
+          Widget draggable(double Function(int) startOf, Widget child) {
+            final drag = onDrag;
+            if (drag == null) return child;
+            void update(Offset at) {
+              final main = vertical
+                  ? at.dy
+                  : Directionality.of(context) == TextDirection.rtl
+                  ? constraints.maxWidth - at.dx
+                  : at.dx;
+              var hit = 0;
+              for (var i = 1; i < destinations.length; i++) {
+                if (startOf(i) <= main) hit = i;
+              }
+              drag(hit);
+            }
+
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onHorizontalDragUpdate: vertical
+                  ? null
+                  : (d) => update(d.localPosition),
+              onHorizontalDragEnd: vertical ? null : (_) => onDragEnd(),
+              onHorizontalDragCancel: vertical ? null : onDragCancel,
+              onVerticalDragUpdate: vertical
+                  ? (d) => update(d.localPosition)
+                  : null,
+              onVerticalDragEnd: vertical ? (_) => onDragEnd() : null,
+              onVerticalDragCancel: vertical ? onDragCancel : null,
+              child: child,
+            );
+          }
 
           // The selected destination takes more of the bar than the rest — a
           // fixed width, or a number of shares — so its label has room:
@@ -765,53 +967,63 @@ class _Bar extends StatelessWidget {
             double startOf(int slot) => slot <= activeSlot
                 ? slot * (unit + gap)
                 : (slot - 1) * (unit + gap) + active + gap;
-            return Stack(
-              children: [
-                slot(
-                  key: CapsuleNavBar.indicatorKey,
-                  start: activeSlot * (unit + gap),
-                  width: active,
-                  child: RepaintBoundary(
-                    child: _IndicatorFill(theme: theme, accent: accent),
-                  ),
-                ),
-                for (var i = 0; i < destinations.length; i++)
+            return draggable(
+              (i) => startOf(slotOf(i)),
+              Stack(
+                children: [
                   slot(
-                    start: startOf(slotOf(i)),
-                    width: i == activeIndex ? active : unit,
-                    child: tile(i),
+                    key: CapsuleNavBar.indicatorKey,
+                    start: activeSlot * (unit + gap),
+                    width: active,
+                    child: RepaintBoundary(
+                      child: _IndicatorFill(theme: theme, accent: accent),
+                    ),
                   ),
-                if (action != null)
-                  slot(start: startOf(split), width: unit, child: action),
-              ],
+                  for (var i = 0; i < destinations.length; i++)
+                    slot(
+                      start: startOf(slotOf(i)),
+                      width: i == activeIndex ? active : unit,
+                      child: tile(i),
+                    ),
+                  if (action != null)
+                    slot(start: startOf(split), width: unit, child: action),
+                ],
+              ),
             );
           }
 
           final itemWidth = vertical
               ? constraints.maxWidth
               : (constraints.maxWidth - (count - 1) * gap) / count;
-          return Stack(
-            children: [
-              _Indicator(
-                theme: theme,
-                accent: accent,
-                duration: duration,
-                curve: curve,
-                width: itemWidth,
-                height: vertical ? itemExtent : null,
-                alignment: CapsuleNavBar.indicatorAlignment(activeSlot, count),
-              ),
-              Flex(
-                direction: vertical ? Axis.vertical : Axis.horizontal,
-                spacing: gap,
-                children: [
-                  for (var i = 0; i < destinations.length; i++) ...[
-                    if (action != null && i == split) Expanded(child: action),
-                    Expanded(child: tile(i)),
+          final extent = (vertical ? itemExtent : itemWidth) + gap;
+          return draggable(
+            (i) => slotOf(i) * extent,
+            Stack(
+              children: [
+                _Indicator(
+                  theme: theme,
+                  accent: accent,
+                  duration: duration,
+                  curve: curve,
+                  width: itemWidth,
+                  height: vertical ? itemExtent : null,
+                  alignment: CapsuleNavBar.indicatorAlignment(
+                    activeSlot,
+                    count,
+                  ),
+                ),
+                Flex(
+                  direction: vertical ? Axis.vertical : Axis.horizontal,
+                  spacing: gap,
+                  children: [
+                    for (var i = 0; i < destinations.length; i++) ...[
+                      if (action != null && i == split) Expanded(child: action),
+                      Expanded(child: tile(i)),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           );
         },
       ),

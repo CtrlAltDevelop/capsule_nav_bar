@@ -28,6 +28,7 @@ class _DestinationTile extends StatefulWidget {
     required this.duration,
     required this.curve,
     required this.opensMenuOnTap,
+    required this.focusNode,
     required this.onTap,
     required this.onDoubleTap,
   });
@@ -47,6 +48,9 @@ class _DestinationTile extends StatefulWidget {
 
   /// Set on the overflow tile, which opens its menu instead of selecting.
   final bool opensMenuOnTap;
+
+  /// Set when the bar drives focus with the arrow keys.
+  final FocusNode? focusNode;
   final VoidCallback onTap;
 
   /// Set on the selected destination only.
@@ -70,7 +74,8 @@ class _DestinationTile extends StatefulWidget {
       other.iconBuilder == null &&
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
       other.curve == curve &&
-      other.opensMenuOnTap == opensMenuOnTap;
+      other.opensMenuOnTap == opensMenuOnTap &&
+      other.focusNode == focusNode;
 
   @override
   State<_DestinationTile> createState() => _DestinationTileState();
@@ -284,6 +289,7 @@ class _DestinationTileState extends State<_DestinationTile> {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
+          focusNode: widget.focusNode,
           // InkWell brings the keyboard with it: the tile takes focus in the
           // traversal order and answers Enter and Space, which a bare
           // GestureDetector never did.
