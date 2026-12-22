@@ -3,6 +3,9 @@ part of 'capsule_nav_bar.dart';
 /// The opacity of a disabled destination, as in Material's own disabled state.
 const double _kDisabledAlpha = 0.38;
 
+/// How long a badge takes to scale in or out under `animateBadges`.
+const Duration _kBadgeDuration = Duration(milliseconds: 200);
+
 /// The overlay opacity for a tile in the given interaction states, following
 /// Material's own pressed-over-hover-over-focused order.
 double _overlayAlpha(Set<WidgetState> states) {
@@ -29,6 +32,7 @@ class _DestinationTile extends StatefulWidget {
     required this.curve,
     required this.opensMenuOnTap,
     required this.focusNode,
+    required this.animateBadges,
     required this.onTap,
     required this.onDoubleTap,
   });
@@ -51,6 +55,7 @@ class _DestinationTile extends StatefulWidget {
 
   /// Set when the bar drives focus with the arrow keys.
   final FocusNode? focusNode;
+  final bool animateBadges;
   final VoidCallback onTap;
 
   /// Set on the selected destination only.
@@ -75,7 +80,8 @@ class _DestinationTile extends StatefulWidget {
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
       other.curve == curve &&
       other.opensMenuOnTap == opensMenuOnTap &&
-      other.focusNode == focusNode;
+      other.focusNode == focusNode &&
+      other.animateBadges == animateBadges;
 
   @override
   State<_DestinationTile> createState() => _DestinationTileState();
@@ -170,15 +176,41 @@ class _DestinationTileState extends State<_DestinationTile> {
             builder: (context, size, _) => glyph(context, size),
           )
         : glyph(context, iconSize);
-    if (destination.hasBadge) {
-      final badgeLabel = destination.effectiveBadgeLabel;
-      icon = Badge(
+    Widget badge(Widget child) {
+      final label = destination.effectiveBadgeLabel;
+      return Badge(
+        key: ValueKey(label),
         backgroundColor: theme.badgeColor,
         textColor: theme.badgeTextColor,
         textStyle: theme.badgeTextStyle,
-        label: badgeLabel == null ? null : Text(badgeLabel),
-        child: icon,
+        label: label == null ? null : Text(label),
+        child: child,
       );
+    }
+
+    if (widget.animateBadges) {
+      // Laid over the icon rather than around it, so the badge can come and go
+      // without rebuilding the icon beneath.
+      icon = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          icon,
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : _kBadgeDuration,
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child: destination.hasBadge
+                  ? badge(const SizedBox.expand())
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      );
+    } else if (destination.hasBadge) {
+      icon = badge(icon);
     }
 
     var base = theme.resolvedLabelStyle(widget.textTheme, selected: selected);

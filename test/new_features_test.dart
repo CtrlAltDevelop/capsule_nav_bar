@@ -310,4 +310,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(_indicator).dy, shown);
   });
+
+  testWidgets('animateBadges scales the badge in and between counts', (
+    tester,
+  ) async {
+    Widget badged(int count) => _host(
+      CapsuleNavBar(
+        destinations: [
+          NavBarDestination(
+            label: 'A',
+            lineIcon: Icons.home,
+            badgeCount: count,
+          ),
+        ],
+        activeIndex: 0,
+        animateBadges: true,
+        onDestinationSelected: (_) {},
+      ),
+    );
+    await tester.pumpWidget(badged(0));
+    expect(find.byType(Badge), findsNothing);
+    await tester.pumpWidget(badged(1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(badged(2));
+    await tester.pump(const Duration(milliseconds: 100));
+    // The old count leaves while the new one arrives.
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsNothing);
+  });
 }

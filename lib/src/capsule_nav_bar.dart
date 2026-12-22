@@ -108,6 +108,7 @@ class CapsuleNavBar extends StatefulWidget {
     this.dragToSelect = false,
     this.arrowKeyNavigation = false,
     this.hideOnScrollController,
+    this.animateBadges = false,
     this.maxVisibleDestinations,
     this.moreDestination = const NavBarDestination(
       label: 'More',
@@ -305,6 +306,10 @@ class CapsuleNavBar extends StatefulWidget {
   /// while the user scrolls towards the end, and back when they scroll the
   /// other way or the selection changes. Ignored by a vertical rail.
   final ScrollController? hideOnScrollController;
+
+  /// Whether a badge scales in as it appears and out as it goes, and a new
+  /// count scales in over the old one.
+  final bool animateBadges;
 
   /// The most slots the destinations may take. With more destinations than
   /// this, the last slot is [moreDestination], which opens a menu of the rest.
@@ -703,6 +708,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
                     destinations: destinations,
                     activeIndex: _slotOf(activeIndex),
                     moreSlot: _moreSlot,
+                    animateBadges: widget.animateBadges,
                     focusNodeOf: widget.arrowKeyNavigation ? _focusNode : null,
                     onDrag: widget.dragToSelect ? _dragTo : null,
                     onDragEnd: _endDrag,
@@ -804,6 +810,7 @@ class _Bar extends StatelessWidget {
     required this.activeIndex,
     required this.moreSlot,
     required this.centerAction,
+    required this.animateBadges,
     required this.focusNodeOf,
     required this.onDrag,
     required this.onDragEnd,
@@ -828,6 +835,7 @@ class _Bar extends StatelessWidget {
   final int activeIndex;
   final int? moreSlot;
   final Widget? centerAction;
+  final bool animateBadges;
   final FocusNode Function(int)? focusNodeOf;
 
   /// Set when the bar can be dragged along, with the slot under the finger.
@@ -873,6 +881,7 @@ class _Bar extends StatelessWidget {
               curve: curve,
               opensMenuOnTap: i == moreSlot,
               focusNode: focusNodeOf?.call(i),
+              animateBadges: animateBadges,
               onTap: () => onTap(i),
               onDoubleTap:
                   i == activeIndex && i != moreSlot && onDoubleTap != null

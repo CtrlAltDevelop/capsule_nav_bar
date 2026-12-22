@@ -80,7 +80,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.6.0 <2.0.0"
+  capsule_nav_bar: ">=1.7.0 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
@@ -286,6 +286,7 @@ takes no index. `maxVisibleDestinations` caps the slots: the last one becomes
 
 `indicatorStyle` draws the selection as a `pill` (the default), an `underline`
 or a `dot`. `indicatorGradient` and `indicatorShadows` fill and lift it.
+`animateBadges` scales badges in and out, and between counts.
 `badgeColor`, `badgeTextColor` and `badgeTextStyle` restyle the badges, and a
 destination's `accentColor` colours it (and an underline or dot) while selected.
 
