@@ -411,7 +411,7 @@ cd example && flutter test --update-goldens test/screenshots_test.dart && flutte
 
 ## Contributing
 
-CI runs on every push and pull request: formatting, analysis, the test suite,
+CI runs on every pull request into `main`: formatting, analysis, the test suite,
 the example's own tests, and a `pub publish` dry run. The same steps run
 locally:
 
