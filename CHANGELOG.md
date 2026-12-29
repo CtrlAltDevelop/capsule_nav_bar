@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.1
+
+No change to the package's API or behaviour.
+
+- Search engines: canonical URL, clearer title, description and introduction on the published web page.
+- CI: updated the GitHub Actions versions used by the workflows.
+
 ## 1.7.0
 
 - **Added:** `hideOnScrollController` — the bar hides while scrolling down.

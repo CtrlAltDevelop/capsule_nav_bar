@@ -80,7 +80,7 @@ Or add it to `pubspec.yaml` yourself — it is a runtime dependency:
 
 ```yaml
 dependencies:
-  capsule_nav_bar: ">=1.7.0 <2.0.0"
+  capsule_nav_bar: ">=1.7.1 <2.0.0"
   material_ui: ">=1.0.0 <2.0.0"
 ```
 
@@ -411,7 +411,7 @@ cd example && flutter test --update-goldens test/screenshots_test.dart && flutte
 
 ## Contributing
 
-CI runs on every push and pull request: formatting, analysis, the test suite,
+CI runs on every pull request into `main`: formatting, analysis, the test suite,
 the example's own tests, and a `pub publish` dry run. The same steps run
 locally:
 
