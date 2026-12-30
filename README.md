@@ -282,6 +282,65 @@ takes no index. `maxVisibleDestinations` caps the slots: the last one becomes
 - `hideOnScrollController` takes your page's `ScrollController`: the bar slides
   away while scrolling down and returns on scrolling up.
 
+### Behaviour
+
+```dart
+CapsuleNavBar(
+  destinations: destinations,
+  activeIndex: _index,
+  onDestinationSelected: (i) => setState(() => _index = i),
+  // Return false to keep the selection where it is.
+  canSelect: (i) => i != 2 || signedIn,
+  // Long press on a destination that has no menuItems.
+  onDestinationLongPress: (i) => showShortcuts(i),
+  // Tapping the selected destination again scrolls its page to the top.
+  reselectScrollController: (i) => scrollControllers[i],
+  visible: !fullScreen,
+  hideWhenKeyboardVisible: true,
+)
+```
+
+`canSelect` is not asked about changes you make to `activeIndex` yourself.
+`hideWhenKeyboardVisible` works inside a `Scaffold` body too.
+
+### Layout
+
+- `expandWidth` fills the width instead of sizing to `itemWidth`.
+- `alignment` places the capsule, e.g. `AlignmentDirectional.centerEnd`.
+- `leading` and `trailing` float your own widgets (a search button) beside the
+  capsule, or above and below a rail. As with `centerAction`, the bar then drops
+  its tab-bar semantics role.
+
+### Custom drawing
+
+`iconBuilder` draws the icons, `labelBuilder` the labels and `indicatorBuilder`
+the indicator:
+
+```dart
+CapsuleNavBar(
+  // …
+  labelBuilder: (context, destination, selected, style) =>
+      Text(destination.label.toUpperCase(), style: style, maxLines: 1),
+  indicatorBuilder: (context, index) => const DecoratedBox(
+    decoration: ShapeDecoration(color: Colors.amber, shape: StadiumBorder()),
+  ),
+)
+```
+
+### Updating a destination
+
+`copyWith` changes one field, such as a live unread count. `badgeColor` colours
+one destination's badge, `badgeSemanticLabel` says what it means to a screen
+reader, and `hideBadgeWhenSelected` hides the badge of the page being viewed.
+Menu entries take an `icon`.
+
+```dart
+destinations[0] = destinations[0].copyWith(
+  badgeCount: unread,
+  badgeSemanticLabel: '$unread unread messages',
+);
+```
+
 ### Indicator and badges
 
 `indicatorStyle` draws the selection as a `pill` (the default), an `underline`

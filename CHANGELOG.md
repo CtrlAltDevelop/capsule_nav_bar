@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+Everything new is opt-in.
+
+- **Added:** `onDestinationLongPress` — long press on a destination without a
+  menu.
+- **Added:** `canSelect` — veto a selection, e.g. a page behind a sign-in.
+- **Added:** `visible` — slide the bar away and back from code.
+- **Added:** `hideWhenKeyboardVisible`.
+- **Added:** `expandWidth` — a horizontal bar fills the width it is given.
+- **Added:** `alignment` — where the capsule sits across that width.
+- **Added:** `leading` / `trailing` — widgets floating beside the capsule.
+- **Added:** `indicatorBuilder` (`NavBarIndicatorBuilder`) — a custom indicator.
+- **Added:** `labelBuilder` (`NavBarLabelBuilder`) — custom labels.
+- **Added:** `reselectScrollController` — re-tapping scrolls the page to its
+  start.
+- **Added:** `hideBadgeWhenSelected`.
+- **Added:** `NavBarDestination.badgeColor` and `badgeSemanticLabel`.
+- **Added:** `NavBarDestination.copyWith`.
+- **Added:** `NavBarMenuItem.icon`.
+- **Fixed:** with `arrowKeyNavigation` and an overflow menu, a key press threw a
+  `RangeError` while the highlight was out of range.
+- **Fixed:** `arrowKeyNavigation` took arrows pressed with Alt, Ctrl or Meta,
+  such as the browser's Back shortcut.
+- **Fixed:** `moreDestination`'s `badgeCount`, `badgeMaxCount` and `enabled`
+  were ignored.
+- **Fixed:** a rail shorter than it wants drew the indicator and read drags at
+  the wrong places; `itemSpacing` too large for a rail's height is now dropped,
+  as on a bar.
+- **Fixed:** under `distanceScaledDuration`, the first slide from an
+  out-of-range `activeIndex` was timed one step too long.
+- **Performance:** the overflow tile is no longer rebuilt on every bar build,
+  and hiding on scroll no longer rebuilds the bar (so `iconBuilder` icons are
+  not rebuilt for it either).
+
 ## 1.7.1
 
 No change to the package's API or behaviour.
