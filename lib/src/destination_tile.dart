@@ -6,6 +6,9 @@ const double _kDisabledAlpha = 0.38;
 /// How long a badge takes to scale in or out under `animateBadges`.
 const Duration _kBadgeDuration = Duration(milliseconds: 200);
 
+/// The gap between a menu entry's icon and its text.
+const double _kMenuIconGap = 12;
+
 /// The overlay opacity for a tile in the given interaction states, following
 /// Material's own pressed-over-hover-over-focused order.
 double _overlayAlpha(Set<WidgetState> states) {
@@ -28,6 +31,9 @@ class _DestinationTile extends StatefulWidget {
     required this.expanded,
     required this.showLabels,
     required this.iconBuilder,
+    required this.labelBuilder,
+    required this.hideBadgeWhenSelected,
+    required this.onLongPress,
     required this.duration,
     required this.curve,
     required this.opensMenuOnTap,
@@ -47,6 +53,11 @@ class _DestinationTile extends StatefulWidget {
   final bool expanded;
   final bool showLabels;
   final NavBarIconBuilder? iconBuilder;
+  final NavBarLabelBuilder? labelBuilder;
+  final bool hideBadgeWhenSelected;
+
+  /// Set while the host listens for long presses.
+  final VoidCallback? onLongPress;
   final Duration duration;
   final Curve curve;
 
@@ -77,6 +88,10 @@ class _DestinationTile extends StatefulWidget {
       // A builder may read state this tile cannot see, so it is never cached.
       iconBuilder == null &&
       other.iconBuilder == null &&
+      labelBuilder == null &&
+      other.labelBuilder == null &&
+      other.hideBadgeWhenSelected == hideBadgeWhenSelected &&
+      (other.onLongPress == null) == (onLongPress == null) &&
       (other.onDoubleTap == null) == (onDoubleTap == null) &&
       other.curve == curve &&
       other.opensMenuOnTap == opensMenuOnTap &&
@@ -124,7 +139,16 @@ class _DestinationTileState extends State<_DestinationTile> {
           PopupMenuItem<VoidCallback>(
             value: item.onSelected,
             enabled: item.enabled,
-            child: Text(item.label),
+            child: item.icon == null
+                ? Text(item.label)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: _kMenuIconGap,
+                    children: [
+                      Icon(item.icon),
+                      Flexible(child: Text(item.label)),
+                    ],
+                  ),
           ),
       ],
     );
@@ -138,6 +162,12 @@ class _DestinationTileState extends State<_DestinationTile> {
     final theme = widget.theme;
     final hasMenu = destination.menuItems.isNotEmpty;
     final selected = widget.selected;
+    // The overflow slot's dot stands for other pages too, so it is never
+    // hidden here; the bar leaves the selected page out of it instead.
+    final showBadge =
+        destination.hasBadge &&
+        !(widget.hideBadgeWhenSelected && selected && !widget.opensMenuOnTap);
+    final longPress = hasMenu ? _openMenu : widget.onLongPress;
     final enabled = destination.enabled;
     final accent = selected ? destination.accentColor : null;
     final base0 = accent ?? theme.colorFor(selected: selected);
@@ -180,7 +210,7 @@ class _DestinationTileState extends State<_DestinationTile> {
       final label = destination.effectiveBadgeLabel;
       return Badge(
         key: ValueKey(label),
-        backgroundColor: theme.badgeColor,
+        backgroundColor: destination.badgeColor ?? theme.badgeColor,
         textColor: theme.badgeTextColor,
         textStyle: theme.badgeTextStyle,
         label: label == null ? null : Text(label),
@@ -202,14 +232,14 @@ class _DestinationTileState extends State<_DestinationTile> {
                   : _kBadgeDuration,
               transitionBuilder: (child, animation) =>
                   ScaleTransition(scale: animation, child: child),
-              child: destination.hasBadge
+              child: showBadge
                   ? badge(const SizedBox.expand())
                   : const SizedBox.shrink(),
             ),
           ),
         ],
       );
-    } else if (destination.hasBadge) {
+    } else if (showBadge) {
       icon = badge(icon);
     }
 
@@ -225,15 +255,17 @@ class _DestinationTileState extends State<_DestinationTile> {
     final style = labelScale == 1
         ? base
         : base.copyWith(fontSize: (base.fontSize ?? 12) * labelScale);
-    final text = Text(
-      destination.label,
-      // The animated style below owns it in the uneven layout, so the label
-      // grows with the selection instead of jumping.
-      style: widget.expanded ? null : style,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-    );
+    final text =
+        widget.labelBuilder?.call(context, destination, selected, style) ??
+        Text(
+          destination.label,
+          // The animated style below owns it in the uneven layout, so the label
+          // grows with the selection instead of jumping.
+          style: widget.expanded ? null : style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        );
     final label = Padding(
       padding: EdgeInsets.only(
         top: widget.activeLabelOnly
@@ -289,7 +321,8 @@ class _DestinationTileState extends State<_DestinationTile> {
 
     final tooltip =
         destination.tooltip ?? (widget.showLabels ? null : destination.label);
-    if (tooltip != null && !hasMenu) {
+    // A disabled destination takes no long press, so it keeps its tooltip.
+    if (tooltip != null && !hasMenu && (longPress == null || !enabled)) {
       content = Tooltip(message: tooltip, child: content);
     }
 
@@ -311,11 +344,13 @@ class _DestinationTileState extends State<_DestinationTile> {
       focused: _focused,
       label: destination.semanticLabel ?? destination.label,
       hint: position,
-      value: destination.hasBadge ? destination.effectiveBadgeLabel : null,
+      value: showBadge
+          ? destination.badgeSemanticLabel ?? destination.effectiveBadgeLabel
+          : null,
       excludeSemantics: true,
       enabled: enabled ? null : false,
       onTap: enabled ? _activate : null,
-      onLongPress: enabled && hasMenu ? _openMenu : null,
+      onLongPress: enabled ? longPress : null,
       // A transparent Material of its own, so the ink from the tap lands over
       // the indicator instead of on some far-away ancestor underneath it.
       child: Material(
@@ -327,7 +362,7 @@ class _DestinationTileState extends State<_DestinationTile> {
           // GestureDetector never did.
           onTap: enabled ? _activate : null,
           onDoubleTap: enabled ? widget.onDoubleTap : null,
-          onLongPress: enabled && hasMenu ? _openMenu : null,
+          onLongPress: enabled ? longPress : null,
           onFocusChange: (focused) => setState(() => _focused = focused),
           customBorder: theme.resolvedIndicatorShape,
           overlayColor: WidgetStateProperty.resolveWith(

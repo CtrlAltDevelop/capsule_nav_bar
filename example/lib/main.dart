@@ -62,6 +62,7 @@ class _ExamplePageState extends State<ExamplePage> {
   int _index = 0;
   bool _glass = false;
   bool _activeLabelOnly = false;
+  bool _searchButton = false;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +93,11 @@ class _ExamplePageState extends State<ExamplePage> {
             onPressed: () =>
                 setState(() => _activeLabelOnly = !_activeLabelOnly),
           ),
+          IconButton(
+            tooltip: _searchButton ? 'Search button on' : 'Search button off',
+            icon: Icon(_searchButton ? Icons.search_off : Icons.search),
+            onPressed: () => setState(() => _searchButton = !_searchButton),
+          ),
         ],
       ),
       // The bar overlaps the content, so it goes in a Stack over it rather
@@ -121,6 +127,22 @@ class _ExamplePageState extends State<ExamplePage> {
               // show, so it stands down while the frost is on.
               showScrim: !_glass,
               semanticLabel: 'Main navigation',
+              hideWhenKeyboardVisible: true,
+              onDestinationLongPress: (i) => ScaffoldMessenger.of(context)
+                  .showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Long press on ${demoDestinations[i].label}',
+                      ),
+                    ),
+                  ),
+              trailing: _searchButton
+                  ? FloatingActionButton.small(
+                      tooltip: 'Search',
+                      onPressed: () {},
+                      child: const Icon(Icons.search),
+                    )
+                  : null,
             ),
           ),
         ],

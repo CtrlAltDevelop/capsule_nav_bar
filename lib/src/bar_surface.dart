@@ -36,9 +36,11 @@ class _Bar extends StatelessWidget {
     required this.theme,
     required this.destinations,
     required this.activeIndex,
+    required this.selectedIndex,
     required this.moreSlot,
     required this.centerAction,
     required this.animateBadges,
+    required this.hideBadgeWhenSelected,
     required this.focusNodeOf,
     required this.onDrag,
     required this.onDragEnd,
@@ -48,9 +50,12 @@ class _Bar extends StatelessWidget {
     required this.vertical,
     required this.showLabels,
     required this.iconBuilder,
+    required this.labelBuilder,
+    required this.indicatorBuilder,
     required this.itemExtent,
     required this.onTap,
     required this.onDoubleTap,
+    required this.onLongPress,
     required this.cache,
     required this.duration,
     required this.curve,
@@ -62,8 +67,15 @@ class _Bar extends StatelessWidget {
   final List<NavBarDestination> destinations;
   final int activeIndex;
   final int? moreSlot;
+
+  /// Index of the selection into the host's destinations, overflow included.
+  final int selectedIndex;
   final Widget? centerAction;
   final bool animateBadges;
+  final bool hideBadgeWhenSelected;
+  final NavBarLabelBuilder? labelBuilder;
+  final NavBarIndicatorBuilder? indicatorBuilder;
+  final ValueChanged<int>? onLongPress;
   final FocusNode Function(int)? focusNodeOf;
 
   /// Set when the bar can be dragged along, with the slot under the finger.
@@ -89,6 +101,15 @@ class _Bar extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final accent = destinations[activeIndex].accentColor;
 
+    final custom = indicatorBuilder;
+    final indicator = custom == null
+        ? _IndicatorFill(theme: theme, accent: accent)
+        : ExcludeSemantics(
+            child: Builder(
+              builder: (context) => custom(context, selectedIndex),
+            ),
+          );
+
     final content = Padding(
       padding: theme.barPadding,
       child: LayoutBuilder(
@@ -105,6 +126,9 @@ class _Bar extends StatelessWidget {
               expanded: expanded,
               showLabels: showLabels,
               iconBuilder: iconBuilder,
+              labelBuilder: labelBuilder,
+              hideBadgeWhenSelected: hideBadgeWhenSelected,
+              onLongPress: onLongPress == null ? null : () => onLongPress!(i),
               duration: duration,
               curve: curve,
               opensMenuOnTap: i == moreSlot,
@@ -213,9 +237,7 @@ class _Bar extends StatelessWidget {
                     key: CapsuleNavBar.indicatorKey,
                     start: activeSlot * (unit + gap),
                     width: active,
-                    child: RepaintBoundary(
-                      child: _IndicatorFill(theme: theme, accent: accent),
-                    ),
+                    child: RepaintBoundary(child: indicator),
                   ),
                   for (var i = 0; i < destinations.length; i++)
                     slot(
@@ -244,8 +266,6 @@ class _Bar extends StatelessWidget {
             Stack(
               children: [
                 _Indicator(
-                  theme: theme,
-                  accent: accent,
                   duration: duration,
                   curve: curve,
                   width: itemWidth,
@@ -254,6 +274,7 @@ class _Bar extends StatelessWidget {
                     activeSlot,
                     count,
                   ),
+                  child: indicator,
                 ),
                 Flex(
                   direction: vertical ? Axis.vertical : Axis.horizontal,
@@ -331,8 +352,7 @@ class _Bar extends StatelessWidget {
 /// The pill that slides behind the selected destination.
 class _Indicator extends StatelessWidget {
   const _Indicator({
-    required this.theme,
-    required this.accent,
+    required this.child,
     required this.duration,
     required this.curve,
     required this.width,
@@ -340,8 +360,7 @@ class _Indicator extends StatelessWidget {
     this.height,
   });
 
-  final CapsuleNavBarTheme theme;
-  final Color? accent;
+  final Widget child;
   final Duration duration;
   final Curve curve;
   final double width;
@@ -368,7 +387,7 @@ class _Indicator extends StatelessWidget {
             key: CapsuleNavBar.indicatorKey,
             width: width,
             height: height ?? double.infinity,
-            child: _IndicatorFill(theme: theme, accent: accent),
+            child: child,
           ),
         ),
       ),
