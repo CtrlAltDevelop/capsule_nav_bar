@@ -399,7 +399,18 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   // rebuilds the two tiles involved, not all of them.
   final _tiles = <int, _DestinationTile>{};
 
-  bool _hidden = false;
+  // A notifier rather than setState: hiding the bar rebuilds none of it.
+  final _scrolledAway = ValueNotifier<bool>(false);
+
+  // Stable closures, so the overflow destination compares equal between builds
+  // and its tile can be cached.
+  final _menuTaps = <int, VoidCallback>{};
+
+  VoidCallback _menuTap(int index) => _menuTaps.putIfAbsent(
+    index,
+    () =>
+        () => _handleTap(index),
+  );
   int? _dragFrom;
   final _focusNodes = <int, FocusNode>{};
 
@@ -415,6 +426,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   @override
   void dispose() {
     widget.hideOnScrollController?.removeListener(_onScroll);
+    _scrolledAway.dispose();
     for (final node in _focusNodes.values) {
       node.dispose();
     }
@@ -425,14 +437,13 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     for (final position in widget.hideOnScrollController!.positions) {
       final direction = position.userScrollDirection;
       final atStart = position.pixels <= position.minScrollExtent;
-      final hidden = atStart
+      _scrolledAway.value = atStart
           ? false
           : switch (direction) {
               ScrollDirection.reverse => true,
               ScrollDirection.forward => false,
-              ScrollDirection.idle => _hidden,
+              ScrollDirection.idle => _scrolledAway.value,
             };
-      if (hidden != _hidden) setState(() => _hidden = hidden);
     }
   }
 
@@ -547,7 +558,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
             NavBarMenuItem(
               label: widget.destinations[i].label,
               enabled: widget.destinations[i].enabled,
-              onSelected: () => _handleTap(i),
+              onSelected: _menuTap(i),
             ),
         ],
       ),
@@ -559,7 +570,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     final from = _isValid(_activeIndex) ? _activeIndex : 0;
     _steps = math.max(1, (_slotOf(index) - _slotOf(from)).abs());
     _activeIndex = index;
-    _hidden = false;
+    _scrolledAway.value = false;
   }
 
   @override
@@ -568,7 +579,7 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
     if (widget.hideOnScrollController != oldWidget.hideOnScrollController) {
       oldWidget.hideOnScrollController?.removeListener(_onScroll);
       widget.hideOnScrollController?.addListener(_onScroll);
-      _hidden = false;
+      _scrolledAway.value = false;
     }
     // Only a change by the host moves the highlight: an unrelated rebuild
     // mid-navigation carries the old index and must not snap a tap back. An
@@ -762,19 +773,23 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
       );
     }
     if (widget.hideOnScrollController != null && !vertical) {
-      bar = ExcludeFocus(
-        excluding: _hidden,
-        child: ExcludeSemantics(
-          excluding: _hidden,
-          child: IgnorePointer(
-            ignoring: _hidden,
-            child: AnimatedSlide(
-              offset: _hidden ? const Offset(0, 1) : Offset.zero,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : widget.duration,
-              curve: widget.curve,
-              child: bar,
+      bar = ValueListenableBuilder<bool>(
+        valueListenable: _scrolledAway,
+        child: bar,
+        builder: (context, hidden, child) => ExcludeFocus(
+          excluding: hidden,
+          child: ExcludeSemantics(
+            excluding: hidden,
+            child: IgnorePointer(
+              ignoring: hidden,
+              child: AnimatedSlide(
+                offset: hidden ? const Offset(0, 1) : Offset.zero,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : widget.duration,
+                curve: widget.curve,
+                child: child,
+              ),
             ),
           ),
         ),
