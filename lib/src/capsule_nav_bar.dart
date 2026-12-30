@@ -460,6 +460,11 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
 
   KeyEventResult _onKey(KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Alt+Left is the browser's Back, and the like: not ours to take.
+    final keys = HardwareKeyboard.instance;
+    if (keys.isAltPressed || keys.isControlPressed || keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
     final destinations = _visible(_activeIndex);
     final from = _focusNodes.entries
         .where((e) => e.key < destinations.length && e.value.hasFocus)
@@ -528,9 +533,13 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
         fillIcon: base.fillIcon,
         semanticLabel: base.semanticLabel,
         tooltip: base.tooltip,
+        enabled: base.enabled,
         showBadge: base.showBadge || hidden.any((d) => d.hasBadge),
         badgeLabel: base.badgeLabel,
-        accentColor: activeIndex >= more
+        // A count of zero must not hide the hidden destinations' dot.
+        badgeCount: (base.badgeCount ?? 0) > 0 ? base.badgeCount : null,
+        badgeMaxCount: base.badgeMaxCount,
+        accentColor: activeIndex >= more && _isValid(activeIndex)
             ? widget.destinations[activeIndex].accentColor
             : base.accentColor,
         menuItems: [
@@ -546,7 +555,9 @@ class _CapsuleNavBarState extends State<CapsuleNavBar> {
   }
 
   void _moveTo(int index) {
-    _steps = math.max(1, (_slotOf(index) - _slotOf(_activeIndex)).abs());
+    // An out-of-range highlight is drawn on the first destination.
+    final from = _isValid(_activeIndex) ? _activeIndex : 0;
+    _steps = math.max(1, (_slotOf(index) - _slotOf(from)).abs());
     _activeIndex = index;
     _hidden = false;
   }

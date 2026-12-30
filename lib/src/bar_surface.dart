@@ -166,9 +166,10 @@ class _Bar extends StatelessWidget {
           final count = destinations.length + (action == null ? 0 : 1);
           final activeSlot = slotOf(activeIndex);
           // Gaps that would leave the destinations no room are dropped.
-          final gap =
-              !vertical &&
-                  (count - 1) * theme.itemSpacing >= constraints.maxWidth
+          final mainExtent = vertical
+              ? constraints.maxHeight
+              : constraints.maxWidth;
+          final gap = (count - 1) * theme.itemSpacing >= mainExtent
               ? 0.0
               : theme.itemSpacing;
           if (expanded) {
@@ -232,7 +233,12 @@ class _Bar extends StatelessWidget {
           final itemWidth = vertical
               ? constraints.maxWidth
               : (constraints.maxWidth - (count - 1) * gap) / count;
-          final extent = (vertical ? itemExtent : itemWidth) + gap;
+          // A rail squeezed shorter than it wants shrinks its slots, and the
+          // indicator and the drag targets have to shrink with them.
+          final slotHeight = vertical && constraints.hasBoundedHeight
+              ? math.max(0.0, (mainExtent - (count - 1) * gap) / count)
+              : itemExtent;
+          final extent = (vertical ? slotHeight : itemWidth) + gap;
           return draggable(
             (i) => slotOf(i) * extent,
             Stack(
@@ -243,7 +249,7 @@ class _Bar extends StatelessWidget {
                   duration: duration,
                   curve: curve,
                   width: itemWidth,
-                  height: vertical ? itemExtent : null,
+                  height: vertical ? slotHeight : null,
                   alignment: CapsuleNavBar.indicatorAlignment(
                     activeSlot,
                     count,
