@@ -35,6 +35,8 @@ class NavBarDestination {
     this.badgeMaxCount = 99,
     this.menuItems = const [],
     this.accentColor,
+    this.badgeColor,
+    this.badgeSemanticLabel,
   }) : fillIcon = fillIcon ?? lineIcon;
 
   /// The text shown under the icon.
@@ -79,6 +81,60 @@ class NavBarDestination {
   /// `selectedItemColor`. It also colours an underline or dot indicator.
   final Color? accentColor;
 
+  /// Fill of this destination's badge, in place of the theme's `badgeColor`.
+  final Color? badgeColor;
+
+  /// What a screen reader says for the badge, such as "3 unread messages", in
+  /// place of its text. It also gives a bare dot something to announce.
+  final String? badgeSemanticLabel;
+
+  /// A copy with the given fields replaced — a fresh badge count, say. Passing
+  /// null keeps a field; the `clear…` flags set one back to null. A [fillIcon]
+  /// that is the same as [lineIcon] follows a new [lineIcon].
+  NavBarDestination copyWith({
+    String? label,
+    IconData? lineIcon,
+    IconData? fillIcon,
+    String? semanticLabel,
+    String? tooltip,
+    bool? showBadge,
+    String? badgeLabel,
+    bool? enabled,
+    int? badgeCount,
+    int? badgeMaxCount,
+    List<NavBarMenuItem>? menuItems,
+    Color? accentColor,
+    Color? badgeColor,
+    String? badgeSemanticLabel,
+    bool clearSemanticLabel = false,
+    bool clearTooltip = false,
+    bool clearBadgeLabel = false,
+    bool clearBadgeCount = false,
+    bool clearAccentColor = false,
+    bool clearBadgeColor = false,
+    bool clearBadgeSemanticLabel = false,
+  }) => NavBarDestination(
+    label: label ?? this.label,
+    lineIcon: lineIcon ?? this.lineIcon,
+    fillIcon:
+        fillIcon ?? (this.fillIcon == this.lineIcon ? null : this.fillIcon),
+    semanticLabel: clearSemanticLabel
+        ? null
+        : semanticLabel ?? this.semanticLabel,
+    tooltip: clearTooltip ? null : tooltip ?? this.tooltip,
+    showBadge: showBadge ?? this.showBadge,
+    badgeLabel: clearBadgeLabel ? null : badgeLabel ?? this.badgeLabel,
+    enabled: enabled ?? this.enabled,
+    badgeCount: clearBadgeCount ? null : badgeCount ?? this.badgeCount,
+    badgeMaxCount: badgeMaxCount ?? this.badgeMaxCount,
+    menuItems: menuItems ?? this.menuItems,
+    accentColor: clearAccentColor ? null : accentColor ?? this.accentColor,
+    badgeColor: clearBadgeColor ? null : badgeColor ?? this.badgeColor,
+    badgeSemanticLabel: clearBadgeSemanticLabel
+        ? null
+        : badgeSemanticLabel ?? this.badgeSemanticLabel,
+  );
+
   /// Whether any badge is drawn.
   bool get hasBadge => badgeCount != null ? badgeCount! > 0 : showBadge;
 
@@ -107,6 +163,8 @@ class NavBarDestination {
           other.badgeCount == badgeCount &&
           other.badgeMaxCount == badgeMaxCount &&
           other.accentColor == accentColor &&
+          other.badgeColor == badgeColor &&
+          other.badgeSemanticLabel == badgeSemanticLabel &&
           listEquals(other.menuItems, menuItems);
 
   @override
@@ -123,6 +181,8 @@ class NavBarDestination {
     badgeMaxCount,
     Object.hashAll(menuItems),
     accentColor,
+    badgeColor,
+    badgeSemanticLabel,
   );
 }
 
@@ -134,7 +194,11 @@ class NavBarMenuItem {
     required this.label,
     required this.onSelected,
     this.enabled = true,
+    this.icon,
   });
+
+  /// Drawn before the entry's text. None when null.
+  final IconData? icon;
 
   /// The entry's text.
   final String label;
@@ -150,10 +214,11 @@ class NavBarMenuItem {
       other is NavBarMenuItem &&
       other.label == label &&
       other.onSelected == onSelected &&
-      other.enabled == enabled;
+      other.enabled == enabled &&
+      other.icon == icon;
 
   @override
-  int get hashCode => Object.hash(label, onSelected, enabled);
+  int get hashCode => Object.hash(label, onSelected, enabled, icon);
 }
 
 /// Builds a destination's icon in place of the plain `Icon`, for animated or
@@ -168,4 +233,19 @@ typedef NavBarIconBuilder =
       bool selected,
       Color color,
       double size,
+    );
+
+/// Draws the indicator in place of the built-in ones. [index] is the selected
+/// destination's, into `CapsuleNavBar.destinations`.
+typedef NavBarIndicatorBuilder =
+    Widget Function(BuildContext context, int index);
+
+/// Builds a destination's label in place of the plain `Text`. [style] is the
+/// resolved style the bar would have given its own.
+typedef NavBarLabelBuilder =
+    Widget Function(
+      BuildContext context,
+      NavBarDestination destination,
+      bool selected,
+      TextStyle style,
     );
